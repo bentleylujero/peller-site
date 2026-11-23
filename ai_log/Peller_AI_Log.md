@@ -1,0 +1,107 @@
+# Peller site: AI use log
+
+**Course:** IDSC 3102 — Intermediate Programming (final project)
+**Date:** 22 November 2026
+**Tool:** Claude Code (model: Claude Opus 5.5) in the Claude desktop app, run inside the `Peller_Site` folder.
+
+## 1. The prompt (summary)
+
+I gave Claude Code a written build spec (`CLAUDE_CODE_PROMPT.md`) for a one-page site for Peller, a small outerwear brand. In short, it asked for:
+
+- **Constraints:** plain HTML, CSS and JavaScript only; no frameworks, build step, npm or CDN scripts; one Google Fonts stylesheet as the only outside request; must work by double-clicking `index.html` (`file://`), so no `fetch()` and no ES modules.
+- **One content file:** every piece of text, photo, product and setting in `content.js` as `window.SITE`, with `script.js` building the page from it.
+- **Fixed design:** design tokens (colours, fonts), and seven parts top to bottom: a blue screen frame, a sticky top bar using `mix-blend-mode: difference`, an opening with line art, a negative portrait and a giant logo, a three-photo overlapping lookbook, a white product band with a one-open-at-a-time accordion, a gap-free 12-column collage of zoomed crops, a right-aligned About box, and a footer with a faded wordmark.
+- **Reusable photo effects** as CSS classes (`plain`, `film`, `negative`, `photocopy`, `ghost`, `crt`) with exact filter recipes and one shared SVG grain filter.
+- **Nine motion pieces**, each behind an on/off flag, all disabled for `prefers-reduced-motion`.
+- **Responsive** from 1440px down to 360px, accessible (semantic HTML, alt text, visible focus, 4.5:1 contrast, 44px targets).
+- A README and this log. No invented slogans or copy; `[bracket]` placeholders kept as written.
+
+## 2. What was built
+
+| File | Contents |
+|---|---|
+| `index.html` | Page structure. The logo SVG path is defined once as a `<symbol>` and reused in the top bar, opening and footer. Also holds the shared `#grain` SVG filter. |
+| `style.css` | Tokens, base styles, the six photo effects, each section's layout, all motion (each block switched on by a class), and the reduced-motion override. Commented by section. |
+| `content.js` | `window.SITE` with all text, photos, products, collage tiles and motion flags, plus a plain-language "how to edit" comment at the top. |
+| `script.js` | Sets motion classes on `<html>`, fills text, builds the hero photo, lookbook, product accordion and collage, and runs the parallax (one `requestAnimationFrame` scroll handler) and the reveal animations (`IntersectionObserver`). |
+| `README.md` | How to open, fill placeholders, swap photos, add products, change effects, toggle animations, and publish on Netlify or GitHub Pages. |
+| `.claude/launch.json` | Only for previewing with a local server inside Claude Code. Not part of the site. |
+
+## 3. What did not work the first time, and the fixes
+
+1. **The preview pane would not run the page from `file://`.** Claude Code's built-in browser only showed a static snapshot of the file, without the CSS or JavaScript. *Fix:* the visual checks were done through a local Python server (`python3 -m http.server`). The `file://` requirement was then checked separately by opening `index.html` directly in headless Google Chrome: the page built all 6 products, 3 lookbook photos and 6 collage tiles, and logged no console errors.
+2. **Footer labels lost their spaces.** "© 2026 Peller" showed as "©2026PELLER", and the Instagram link showed an extra gap ("@ pellerpellerpeller"). The labels had been made `display: flex` (to reach the 44px touch-target height), and flex layouts throw away the spaces between pieces of text and add their own gaps. *Fix:* links use `display: inline-block` with padding to reach 44px, and plain-text labels are no longer flex boxes.
+3. **Collage tile 5 showed the wrong part of the photo.** The spec says this tile should show the jacket sleeve. With the given focus point (`28% 52%`) it mostly showed the chest and collar. *Fix:* the focus point was nudged to `22% 62%`, which centres the crop on the sleeve. Its alt text was updated to match.
+4. **The logo file carried extra data.** `peller-logo.svg` contains about 8 KB of embedded content-credential (C2PA) metadata. *Fix:* only the `<path>` was copied into the page, inside a reusable `<symbol>`, so it is not repeated three times.
+
+## 4. Decisions the spec did not cover
+
+**Opening**
+- The line-art SVG's `viewBox` is the square around the largest circle, with `preserveAspectRatio="xMidYMid meet"`. That means the drawing shrinks until all three circles fit the section, while the ellipse and the two lines are allowed to spill past it and are cut off by the section edge.
+- Because shrinking the drawing also thins its lines, the stroke width goes up slightly at the 1000px and 700px breakpoints so the lines stay about 1px on screen.
+- `heroDrift` rotates the circles **and the ellipse** together. Concentric circles on their own look the same at every angle, so rotating only them would show no movement. The two straight lines stay still as a fixed reference.
+- The portrait's width is also limited by the screen height, so on short laptop screens it never runs into the "Scroll" and "Est." labels.
+- The top bar is `position: sticky` with a negative bottom margin, so the opening section starts underneath it at the very top of the page.
+
+**Lookbook**
+- The 1440px layout scales with the window using a "reference pixel" (`--u = 100vw / 1440`), so the overlap looks the same at any width above 700px.
+- On phones, each photo uses a 3:4 frame. The parallax is reduced to 30% strength on phones so the 60px overlaps never open into gaps.
+- Parallax speeds are `0.05`, `0.1` and `-0.06`. The front photo moves the opposite way, so it always stays cut off at the bottom edge as the spec requires.
+
+**Products**
+- Product photos stay in colour (the raw denim is described as indigo). The black-and-white rule applies to photos in effect frames only.
+- Each row button sits inside an `<h3>`, and the page has visually hidden `<h2>` headings for Lookbook, Jackets and Gallery, so screen-reader users can jump between sections. Nothing extra appears on screen.
+- The row button's accessible name is just the product name (`aria-labelledby`). The thumbnail still has its alt text from `content.js`.
+- "Contact about this piece" has a hidden suffix for screen readers naming the product and saying it opens a new tab.
+- The accordion animates with `grid-template-rows: 0fr → 1fr`, so the panel height is never measured in JavaScript. Closed panels use `visibility: hidden`, so their links are skipped by the Tab key.
+
+**Collage**
+- The spec gave no phone sizes per tile, so each tile has a `phone: [columns, rows]` setting in `content.js` that fills the 6-column phone grid with no gaps.
+- Rows are 150px tall above 1000px, 120px tall up to 1000px, and 110px tall on phones.
+- I wrote alt text for the six tiles, because the spec gave none.
+
+**Effects and motion**
+- The `photocopy` effect's "coarse grain" reuses the one shared grain filter. The noise layer is drawn at half size and scaled up 2×.
+- If a browser cannot run the SVG grain filter, the grain layer falls back to flat 50% grey. In `overlay` blend mode that changes nothing, so the photo still looks correct.
+- The ghost copies are decorative duplicates of the main photo, so they have empty alt text and `aria-hidden="true"`.
+- When `ghostPulse` is on, the copies spread to 1.8× their offsets over 6 seconds and then settle back.
+- A motion flag missing from `content.js` counts as on, matching "all true by default". If the visitor's device asks for reduced motion, no motion classes are added, and a CSS override also stops every animation and transition, including smooth scrolling.
+
+**General**
+- I added a "Skip to content" link that only appears when you reach it with the Tab key.
+- I added an empty favicon so browsers do not request a missing `favicon.ico`.
+- On phones narrower than about 400px, the footer's "Top ↑" wraps onto its own line, still right-aligned. The three labels do not fit on one line at 11px.
+- On phones, the About box's padding is reduced to 28px × 24px. Its text drops from 26px to 22px once the real About copy is in (see section 6).
+
+## 5. How it was checked
+
+- Viewed every section at 1440 × 900 and 390 × 844, plus spot checks at 1000px and 360px. There was no horizontal scrollbar at any of these widths.
+- Opened from `file://` in headless Chrome: the page built correctly with no console errors. With reduced motion forced on, no motion classes were added.
+- Tabbed through the whole page: skip link, logo, four nav links, "Scroll", the open row's contact button, all six product rows, Instagram and "Top". Each one showed a visible focus outline: light on dark areas, blue on the white band.
+- Clicked through the accordion: one row opens at a time, clicking the open row closes it, and closed panels are hidden from the keyboard.
+- Tested a copy of the site with a seventh product added and one photo switched to `photocopy`. Both worked without any code changes.
+
+## 6. Second session: the founder's content
+
+**Prompt (summary):** I asked how to turn the site into a finished product and pasted the founder's (Kardin's) replies:
+- the brand description;
+- the founding year (2022);
+- a name and one-line description for each of the six jackets;
+- a note that the old "PELLER" text logo on a hoodie was set in Impact, and that we could use Impact on the site if we wanted;
+- a note that there are no more on-body photos for now, so the current photos stay as placeholders.
+
+**What changed**
+- `content.js`: the `[Year]`, About and six product placeholders were replaced with Kardin's text, word for word. The products now use his names and are listed in his order: Bomber Jacket, Harrington Jacket, Chore Jacket, Blue Denim Jacket, Black Denim Jacket, Shell Windbreaker.
+- **Alt text** was updated to match the founder's product details: reversible nylon bomber, wool Harrington, cotton chore jacket, ripstop shell windbreaker. The hood lookbook photo and its collage crop now say "shell windbreaker", because the product shot shows it is the same jacket.
+- `index.html`: I added a meta description and Open Graph title and description, using the first sentence of the About text. Link previews don't run JavaScript, so this short text has to sit in the HTML. The README explains this one exception to "all text lives in content.js".
+- **Photos:** none changed. None of the photos on the site show the old Impact logo; the cap in `portrait-cap.jpg` already has the real wordmark.
+
+**What did not work the first time, and the fix**
+- At 360px wide, "SHELL WINDBREAKER" broke in the middle of a word ("WINDBREAKE / R"). "WINDBREAKER" is 189px wide at the spec's 36px minimum, and the name column is only 186px wide on a 360px phone. *Fix:* on phones the name size is `min(36px, 9.6vw)`. That is still 36px from about 375px wide upward, and 34.6px at 360px, where the word fits on one line.
+- While re-checking, the preview browser kept showing the old `style.css` from its cache. Reloading the page fixed it; this does not affect visitors.
+
+**Decisions**
+- **Font:** I kept Oswald for the display type rather than switching to Impact. The design uses Oswald's light weights, while Impact is a single heavy weight. Impact is also the font Kardin moved away from when he made his own logo. Oswald is from the same family of condensed sans-serifs, so the feel is close.
+- **About text size:** the full About text is about 60 words, which made 14 lines at 26px on a phone. On phones it is now 22px; on larger screens it stays at 26px as specified.
+
+**Checked:** headless Chrome from `file://` (six products built, Bomber Jacket open first, "Est. 2022", no placeholders left, no console messages); product names at 360px and 1440px; the About box at 390px and 1440px.

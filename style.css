@@ -1,0 +1,793 @@
+/* ==========================================================================
+   PELLER — STYLES
+   --------------------------------------------------------------------------
+    1. Design tokens
+    2. Base and helpers
+    3. Photo effects (plain, film, negative, photocopy, ghost, crt)
+    4. Screen frame and top bar
+    5. Opening (hero)
+    6. Lookbook
+    7. Products (white band + accordion)
+    8. Collage
+    9. About
+   10. Footer
+   11. Motion (each block is switched on by a flag in content.js)
+   12. Reduced motion
+   ========================================================================== */
+
+
+/* 1. DESIGN TOKENS ======================================================== */
+
+:root {
+  --ink: #0B0B0D;          /* page background, text on white */
+  --paper: #F2F1ED;        /* text on dark */
+  --white: #FFFFFF;        /* product band background */
+  --muted-dark: #8E8E94;   /* small labels on dark */
+  --muted-light: #5B5B60;  /* small labels on white */
+  --body-light: #3A3A3F;   /* paragraph text on white */
+  --line: rgba(242, 241, 237, 0.14);  /* line art and the About box border */
+  --accent: #2B2BFF;       /* screen frame, plus signs, contact button */
+
+  --font-display: "Oswald", "Arial Narrow", sans-serif;
+  --font-body: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+
+  --gutter: 48px;          /* space between the content and the window edge */
+  --bar-h: 60px;           /* top bar height */
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);  /* gentle ease-out for all motion */
+}
+
+@media (max-width: 1000px) { :root { --gutter: 32px; } }
+@media (max-width: 700px)  { :root { --gutter: 16px; } }
+
+
+/* 2. BASE AND HELPERS ===================================================== */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  background: var(--ink);
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Smooth scrolling for the nav links, unless the visitor asked for less motion */
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+
+body {
+  margin: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-x: clip;               /* never a sideways scrollbar */
+  -webkit-font-smoothing: antialiased;
+}
+
+img, svg { display: block; max-width: 100%; }
+a { color: inherit; text-decoration: none; }
+ul { list-style: none; margin: 0; padding: 0; }
+h1, h2, h3, p, figure { margin: 0; font-size: inherit; font-weight: inherit; }
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+/* Visible keyboard focus everywhere (blue is used on the white band below) */
+:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 3px;
+}
+
+/* Hidden on screen, still read by screen readers */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* "Skip to content" link: only appears when reached with the Tab key */
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 1100;
+  padding: 14px 16px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 500 12px/1 var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  transform: translateY(-200%);
+}
+.skip-link:focus { transform: none; }
+
+/* The hidden <svg> that only holds the shared logo and grain filter */
+.svg-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* Small mono labels ("Scroll", "Est.", "About Peller", footer row) */
+.label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-dark);
+}
+a.label {
+  display: inline-block;
+  padding-block: 14.5px;          /* 11px text + padding = 44px touch target */
+}
+a.label:hover { color: var(--paper); }
+
+/* The logo SVG keeps the wordmark's proportions */
+.topbar__logo svg,
+.hero__logo svg,
+.footer__mark svg {
+  aspect-ratio: 2442 / 474;
+  height: auto;
+}
+
+
+/* 3. PHOTO EFFECTS ======================================================== */
+/* Every photo is wrapped in <figure class="photo fx-NAME">. Changing NAME in
+   content.js switches the effect. Inside the figure:
+     img              the photo (always black and white as a base)
+     .fx-ghost-copy   faded copies behind the photo (ghost only, added by script.js)
+     .fx-grain        noise layer drawn by the shared #grain SVG filter
+     ::before         dark-corner vignette (film, crt)
+     ::after          orange light leak (film) or scan lines (crt)
+   Layers never block clicks (pointer-events: none). */
+
+.photo {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;     /* blend modes only mix with layers inside this photo */
+  background: #000;
+}
+
+.photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;                              /* any photo shape fills the frame */
+  object-position: var(--focus, 50% 50%);         /* keep the focus point in view */
+  transform: scale(var(--zoom, 1));               /* used by the collage crops */
+  transform-origin: var(--focus, 50% 50%);
+  filter: grayscale(1);
+}
+
+.photo::before,
+.photo::after,
+.fx-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Shared grain layer. Hidden unless an effect turns it on. If the SVG filter
+   ever fails, the flat 50% grey has no effect in "overlay" mode. */
+.fx-grain {
+  display: none;
+  z-index: 2;
+  background: #808080;
+  filter: url(#grain);
+  mix-blend-mode: overlay;
+}
+
+/* plain: black and white, nothing else */
+.fx-plain img { filter: grayscale(1); }
+
+/* film: warm black and white, grain, dark corners, orange light leak on the left */
+.fx-film img { filter: grayscale(1) sepia(0.45) contrast(1.1) brightness(1.05); }
+.fx-film .fx-grain { display: block; opacity: 0.8; }
+.fx-film::before {
+  content: "";
+  z-index: 3;
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, 0.75) 100%);
+}
+.fx-film::after {
+  content: "";
+  z-index: 4;
+  inset: 0 auto 0 0;
+  width: 45%;
+  background: linear-gradient(90deg, rgba(255, 120, 40, 0.45), transparent);
+  mix-blend-mode: screen;
+}
+
+/* negative: inverted black and white with light grain */
+.fx-negative img { filter: grayscale(1) invert(1) contrast(1.2); }
+.fx-negative .fx-grain { display: block; opacity: 0.4; }
+
+/* photocopy: blown-out contrast with coarse grain. The grain layer is drawn
+   at half size and scaled up 2x, which makes each speck twice as big. */
+.fx-photocopy img { filter: grayscale(1) contrast(4) brightness(1.15); }
+.fx-photocopy .fx-grain {
+  display: block;
+  opacity: 0.9;
+  inset: 0 auto auto 0;
+  width: 50%;
+  height: 50%;
+  transform: scale(2);
+  transform-origin: 0 0;
+}
+
+/* ghost: three faded copies sit behind the photo, each shifted further right.
+   The main photo is blended with "lighten", so the copies show through its
+   dark areas as a trail. script.js adds the copies and sets --shift/--alpha. */
+.fx-ghost img { filter: grayscale(1); }
+.fx-ghost .fx-ghost-main { z-index: 1; mix-blend-mode: lighten; }
+.fx-ghost .fx-ghost-copy {
+  z-index: 0;
+  opacity: var(--alpha);
+  transform: translateX(var(--shift)) scale(var(--zoom, 1));
+}
+
+/* crt: hard black and white, thick scan lines, dark corners. No green. */
+.fx-crt img { filter: grayscale(1) contrast(1.4); }
+.fx-crt::before {
+  content: "";
+  z-index: 3;
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, 0.75) 100%);
+}
+.fx-crt::after {
+  content: "";
+  z-index: 4;
+  inset: -5px 0 0 0;    /* one stripe taller, so the lines can drift down 5px */
+  background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.55) 0 2px, transparent 2px 5px);
+}
+
+
+/* 4. SCREEN FRAME AND TOP BAR ============================================= */
+
+/* A 1px blue border fixed to the window, above everything, never clickable */
+.screen-frame {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  border: 1px solid var(--accent);
+  pointer-events: none;
+}
+
+/* White + "difference" blending: the bar turns light on dark areas and dark
+   on the white band, so it stays readable over anything. The negative margin
+   lets the opening section start underneath the bar. */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  height: var(--bar-h);
+  margin-bottom: calc(-1 * var(--bar-h));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 var(--gutter);
+  color: #fff;
+  mix-blend-mode: difference;
+}
+.topbar a:focus-visible { outline-color: currentColor; }
+
+.topbar__logo {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  flex-shrink: 0;
+}
+.topbar__logo svg { height: 16px; width: auto; }
+
+.topbar__nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: 28px;
+}
+.topbar__nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font: 500 12px/1 var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.topbar__nav a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+@media (max-width: 700px) {
+  .topbar { gap: 12px; }
+  .topbar__nav ul { column-gap: 14px; }
+}
+@media (max-width: 400px) {
+  .topbar__nav ul { column-gap: 10px; }
+  .topbar__nav a { font-size: 11px; letter-spacing: 0.03em; }
+}
+
+
+/* 5. OPENING (HERO) ======================================================= */
+
+.hero {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  min-height: max(640px, 100vh);
+  min-height: max(640px, 100svh);  /* phones: ignore the collapsing browser bar */
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+}
+
+/* Line art. "meet" scales the drawing down until the largest circle fits,
+   so the circles are never cropped. The ellipse and the two lines are
+   allowed to spill past the drawing and are cut off by the section edge. */
+.hero__lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  overflow: visible;
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+/* Thicker strokes where the drawing is scaled down, so lines stay about 1px */
+@media (max-width: 1000px) { .hero__lines { stroke-width: 1.2; } }
+@media (max-width: 700px)  { .hero__lines { stroke-width: 2.3; } }
+
+.hero__orbit {
+  transform-box: fill-box;     /* rotate around the centre of the circles */
+  transform-origin: center;
+}
+
+/* The portrait and the logo share one grid cell, so the logo is always
+   centred on the portrait. */
+.hero__stage {
+  position: relative;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+}
+.hero__portrait,
+.hero__logo { grid-area: 1 / 1; }
+
+.hero__portrait {
+  /* 400 x 580, but never wider than 70% of the page or too tall for the screen */
+  width: min(400px, 70%, calc((max(640px, 100vh) - 200px) * 400 / 580));
+  width: min(400px, 70%, calc((max(640px, 100svh) - 200px) * 400 / 580));
+  aspect-ratio: 400 / 580;
+}
+.hero__portrait .photo { width: 100%; height: 100%; }
+
+/* The h1. White + "difference": white on the dark page, inverted where it
+   crosses the light negative photo. */
+.hero__logo {
+  position: relative;
+  width: 86%;
+  color: #fff;
+  mix-blend-mode: difference;
+  pointer-events: none;
+}
+.hero__logo svg { width: 100%; }
+
+.hero__foot {
+  position: absolute;
+  left: var(--gutter);
+  right: var(--gutter);
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+
+/* 6. LOOKBOOK ============================================================= */
+/* Three overlapping photos. Sizes follow a 1440px-wide reference layout:
+   --u is "one pixel of the 1440 design", so the stack scales with the window. */
+
+.lookbook {
+  --u: calc(100vw / 1440);
+  position: relative;
+  overflow: hidden;           /* photos run off the edges on purpose */
+  background: var(--ink);
+}
+
+.lookbook__stack {
+  position: relative;
+  height: calc(1180 * var(--u));
+}
+
+.look {
+  position: absolute;
+  transform: translate3d(0, var(--py, 0px), 0);   /* --py is set by the parallax */
+  will-change: transform;
+}
+/* Back to front: later photos sit on top */
+.look:nth-child(1) { left: -3%;  top: calc(70 * var(--u));  width: 45%; height: calc(780 * var(--u)); }
+.look:nth-child(2) { right: -4%; top: 0;                     width: 38%; height: calc(700 * var(--u)); }
+.look:nth-child(3) { left: 33%;  top: calc(330 * var(--u)); width: 37%; height: calc(900 * var(--u)); }
+
+/* Phones: a vertical stack, alternating left and right, each photo
+   overlapping the one before it by 60px */
+@media (max-width: 700px) {
+  .lookbook__stack {
+    height: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .look:nth-child(n) {
+    position: relative;
+    inset: auto;
+    width: 86%;
+    height: auto;
+    aspect-ratio: 3 / 4;
+  }
+  .look:nth-child(even) { align-self: flex-end; }
+  .look + .look { margin-top: -60px; }
+}
+
+
+/* 7. PRODUCTS ============================================================= */
+
+.products {
+  background: var(--white);
+  color: var(--ink);
+  padding: 56px var(--gutter);
+}
+.products :focus-visible { outline-color: var(--accent); }
+
+/* Heading wrapper around each row button (keeps the page outline tidy) */
+.product__heading { display: block; }
+
+/* One row: thumbnail | name | plus */
+.product__row {
+  width: 100%;
+  min-height: 44px;
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 32px;
+  padding: 10px 0;
+}
+.product__row:focus-visible { outline-offset: 4px; }
+
+.product__thumb {
+  width: 132px;
+  height: 132px;
+  overflow: hidden;
+  background: var(--white);
+}
+.product__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;     /* whole jacket visible, white blends with the band */
+}
+
+.product__name {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(36px, 5.6vw, 84px);
+  line-height: 1;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+}
+
+/* The + sign, drawn with two bars. When the row opens, the upright bar turns
+   flat, so + becomes − */
+.product__icon {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  color: var(--accent);
+}
+.product__icon::before,
+.product__icon::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  background: currentColor;
+}
+.product__icon::after { transform: rotate(90deg); }
+.product.is-open .product__icon { transform: rotate(180deg); }
+.product.is-open .product__icon::after { transform: rotate(0deg); }
+
+/* Open/close panel. grid-template-rows 0fr -> 1fr animates to the panel's
+   real height without measuring it in JavaScript. visibility: hidden keeps
+   closed panels out of the keyboard Tab order. */
+.product__panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+}
+.product.is-open .product__panel {
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+.product__panel-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.product__detail {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  align-items: end;
+  gap: 48px;
+  padding: 24px 0 48px calc(132px + 32px);   /* lines up with the product name */
+}
+
+.product__large {
+  aspect-ratio: 5 / 4;
+  background: var(--white);
+}
+.product__large img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.product__desc {
+  max-width: 440px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--body-light);
+}
+
+.product__cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  margin-top: 24px;
+  padding: 0 24px;
+  background: var(--accent);
+  color: #fff;
+  font: 500 12px/1 var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.product__cta:hover { background: #1717D9; }
+
+@media (max-width: 1000px) {
+  .product__detail { padding-left: 0; gap: 32px; }
+}
+@media (max-width: 700px) {
+  .product__row {
+    grid-template-columns: 88px minmax(0, 1fr) auto;
+    column-gap: 16px;
+  }
+  .product__thumb { width: 88px; height: 88px; }
+  .product__icon { width: 22px; height: 22px; }
+  /* A touch smaller on the narrowest phones so long words like
+     "WINDBREAKER" fit without breaking in the middle */
+  .product__name { font-size: min(36px, 9.6vw); }
+  .product__detail {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding: 16px 0 32px;
+  }
+}
+
+
+/* 8. COLLAGE ============================================================== */
+/* 12 columns x 6 rows with no gaps. Each tile's place on the grid comes from
+   content.js (script.js turns it into --col / --row). */
+
+.collage { background: var(--ink); }
+
+.collage__grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-rows: repeat(6, 150px);
+  gap: 0;
+}
+
+.tile {
+  grid-column: var(--col);
+  grid-row: var(--row);
+}
+
+@media (max-width: 1000px) {
+  .collage__grid { grid-template-rows: repeat(6, 120px); }
+}
+/* Phones: 6 columns, tiles flow in the same order using their "phone" size */
+@media (max-width: 700px) {
+  .collage__grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: 110px;
+  }
+  .tile {
+    grid-column: var(--pcol);
+    grid-row: var(--prow);
+  }
+}
+
+
+/* 9. ABOUT ================================================================ */
+
+.about {
+  display: flex;
+  justify-content: flex-end;
+  padding: 80px var(--gutter) 0;
+}
+.about__box {
+  width: 100%;
+  max-width: 620px;
+  padding: 40px;
+  border: 1px solid var(--line);
+}
+.about__box .label { margin-bottom: 20px; }
+.about__text {
+  font-size: 26px;
+  line-height: 1.25;
+  color: var(--paper);
+}
+
+@media (max-width: 700px) {
+  .about__box { padding: 28px 24px; }
+  .about__text { font-size: 22px; }   /* the full About text is long on a phone */
+}
+
+
+/* 10. FOOTER ============================================================== */
+
+.footer {
+  padding: 140px var(--gutter) 0;
+  overflow: hidden;       /* the sliding wordmark never causes a scrollbar */
+}
+.footer__mark { color: rgba(242, 241, 237, 0.08); }   /* paper at 8% */
+.footer__mark svg { width: 100%; }
+
+.footer__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 32px;
+  padding: 20px 0 8px;
+}
+.footer__top { margin-left: auto; }
+
+@media (max-width: 700px) {
+  .footer__row { column-gap: 20px; }
+}
+
+
+/* 11. MOTION ============================================================== */
+/* script.js adds one class to <html> for every switch that is true in
+   SITE.motion, e.g. "m-heroIntro". Each block below only runs with its class,
+   so turning a switch off in content.js removes that animation completely. */
+
+/* Opening: circles draw in, then portrait and logo fade up */
+.m-heroIntro .hero__lines circle,
+.m-heroIntro .hero__lines ellipse,
+.m-heroIntro .hero__lines line {
+  animation: draw-line 1.8s var(--ease) backwards;
+}
+.m-heroIntro .hero__lines circle:nth-child(2) { animation-delay: 0.15s; }
+.m-heroIntro .hero__lines circle:nth-child(3) { animation-delay: 0.3s; }
+.m-heroIntro .hero__lines ellipse { animation-delay: 0.45s; }
+.m-heroIntro .hero__portrait,
+.m-heroIntro .hero__logo {
+  animation: fade-up 0.8s var(--ease) 1.1s backwards;
+}
+.m-heroIntro .hero__logo { animation-delay: 1.25s; }
+
+@keyframes draw-line {
+  from { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  to   { stroke-dasharray: 1; stroke-dashoffset: 0; }
+}
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* Opening: the circles and ellipse turn once every 120 seconds */
+.m-heroDrift .hero__orbit { animation: orbit 120s linear infinite; }
+@keyframes orbit { to { transform: rotate(360deg); } }
+
+/* Lookbook: parallax is done in script.js (it sets --py on each photo) */
+
+/* Lookbook: ghost copies slowly spread apart and settle back */
+.m-ghostPulse .fx-ghost-copy { animation: ghost-spread 6s ease-in-out infinite alternate; }
+@keyframes ghost-spread {
+  from { transform: translateX(var(--shift)) scale(var(--zoom, 1)); }
+  to   { transform: translateX(calc(var(--shift) * 1.8)) scale(var(--zoom, 1)); }
+}
+
+/* Products: smooth open/close, plus turns into minus */
+.m-accordion .product__panel {
+  transition: grid-template-rows 0.55s var(--ease), visibility 0s linear 0.55s;
+}
+.m-accordion .product.is-open .product__panel {
+  transition: grid-template-rows 0.55s var(--ease), visibility 0s;
+}
+.m-accordion .product__icon,
+.m-accordion .product__icon::after {
+  transition: transform 0.45s var(--ease);
+}
+
+/* Products: name slides right and thumbnail grows on hover or keyboard focus */
+.m-rowHover .product__name,
+.m-rowHover .product__thumb img {
+  transition: transform 0.4s var(--ease);
+}
+.m-rowHover .product__row:hover .product__name,
+.m-rowHover .product__row:focus-visible .product__name { transform: translateX(12px); }
+.m-rowHover .product__row:hover .product__thumb img,
+.m-rowHover .product__row:focus-visible .product__thumb img { transform: scale(1.06); }
+
+/* Collage: tiles fade and scale in one after another (--i is the tile number) */
+.m-collageReveal .tile {
+  opacity: 0;
+  transform: scale(0.94);
+  transition: opacity 0.9s var(--ease), transform 1.1s var(--ease);
+  transition-delay: calc(var(--i) * 140ms);
+}
+.m-collageReveal .collage__grid.is-revealed .tile {
+  opacity: 1;
+  transform: none;
+}
+
+/* Collage: scan lines on crt photos drift slowly down */
+.m-crtRoll .fx-crt::after { animation: crt-roll 2.5s linear infinite; }
+@keyframes crt-roll { to { transform: translateY(5px); } }
+
+/* Footer: the faded wordmark slides in from the left */
+.m-footerLogo .footer__mark svg {
+  opacity: 0;
+  transform: translateX(-12%);
+  transition: opacity 1.4s var(--ease), transform 1.6s var(--ease);
+}
+.m-footerLogo .footer__mark.is-revealed svg {
+  opacity: 1;
+  transform: none;
+}
+
+
+/* 12. REDUCED MOTION ====================================================== */
+/* If the visitor's device asks for reduced motion, nothing moves.
+   (script.js also skips adding the motion classes and the parallax.) */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .look,
+  .tile,
+  .footer__mark svg {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

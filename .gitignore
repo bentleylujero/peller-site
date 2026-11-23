@@ -1,0 +1,12 @@
+# macOS
+.DS_Store
+
+# Claude Code local config and build prompt (not part of the site)
+.claude/
+CLAUDE_CODE_PROMPT.md
+
+# Secrets, just in case
+.env
+.env.*
+*.pem
+*.key

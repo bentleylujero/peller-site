@@ -1,0 +1,119 @@
+/* ==========================================================================
+   PELLER — SITE CONTENT
+   ==========================================================================
+   Everything you can see on the page (text, photos, products, effects and
+   animation switches) lives in this one file. You never need to touch
+   index.html, style.css or script.js to change content.
+
+   HOW TO SWAP A PHOTO
+     1. Drop the new photo into the "images" folder (any size or shape works).
+     2. Find the entry below that uses the old photo and change its "image"
+        to the new file name, for example "images/my-new-photo.jpg".
+     3. Update its "alt" text so it describes the new photo.
+     4. Save this file and refresh the page.
+
+   HOW TO ADD A PRODUCT
+     Copy one of the { name, image, alt, description } blocks inside
+     "products", paste it after the last one (keep the comma between blocks),
+     and change the four values. The page adds the new row automatically.
+
+   HOW TO CHANGE A PHOTO EFFECT
+     Change the "effect" word to one of:
+       plain | film | negative | photocopy | ghost | crt
+
+   "focus" is the part of the photo that should stay in view when it is
+   cropped, written as "left% top%". "50% 20%" means centred, near the top.
+
+   Text in [square brackets] is a placeholder: replace it with the real text.
+   ========================================================================== */
+
+window.SITE = {
+  established: "2022",
+  year: "2026",
+  instagramHandle: "pellerpellerpeller",
+  instagramUrl: "https://www.instagram.com/pellerpellerpeller/",
+  about: "Peller is an independent clothing brand founded in 2022, focused on creating contemporary apparel with an emphasis on thoughtful design, quality construction, and sustainability. The brand aims to produce versatile, well-crafted garments for individuals who appreciate timeless design, attention to detail, and responsible production.",
+
+  /* The large photo in the middle of the opening screen. */
+  hero: {
+    image: "images/look-cap-bomber.jpg",
+    effect: "negative",
+    focus: "50% 30%",
+    alt: "Model in a black bomber jacket and cap, shown as a photo negative"
+  },
+
+  /* The overlapping stack of three photos. Only the first three are used. */
+  lookbook: [
+    { image: "images/look-hood.jpg", effect: "film", focus: "50% 35%",
+      alt: "Model in the black shell windbreaker with the hood up, head bowed" },
+    { image: "images/look-cap-bomber.jpg", effect: "plain", focus: "50% 20%",
+      alt: "Model in a cropped black bomber and cap over a white tee" },
+    { image: "images/look-bomber-standing.jpg", effect: "ghost", focus: "50% 20%",
+      alt: "Model in a black bomber jacket and cap, hands clasped" }
+  ],
+
+  /* One row per jacket, in this order. Add as many as you like. */
+  products: [
+    { name: "Bomber Jacket", image: "images/jacket-quilted-bomber.jpg",
+      alt: "Black reversible nylon bomber jacket with a quilted collar, laid flat",
+      description: "A modern take on the classic bomber, featuring a reversible nylon construction that offers two distinct looks in one versatile piece." },
+    { name: "Harrington Jacket", image: "images/jacket-zip-harrington.jpg",
+      alt: "Black wool Harrington jacket with a zip front and collar, laid flat",
+      description: "A structured Harrington jacket crafted from 100% wool, combining a refined feel with a timeless silhouette and everyday versatility." },
+    { name: "Chore Jacket", image: "images/jacket-chore.jpg",
+      alt: "Washed black cotton chore jacket, laid flat",
+      description: "A 100% cotton workwear-inspired jacket with a relaxed silhouette, functional detailing, and an emphasis on everyday wearability." },
+    { name: "Blue Denim Jacket", image: "images/jacket-raw-denim.jpg",
+      alt: "Indigo denim jacket with two flap chest pockets, laid flat",
+      description: "A Type II-inspired denim jacket crafted from 13 oz denim, reinterpreting a classic workwear silhouette with a structured feel and timeless appeal." },
+    { name: "Black Denim Jacket", image: "images/jacket-black-denim.jpg",
+      alt: "Black denim jacket, laid flat",
+      description: "A Type III denim jacket constructed from substantial 16 oz denim, offering a durable, structured feel with a clean, understated look." },
+    { name: "Shell Windbreaker", image: "images/jacket-hooded-shell.jpg",
+      alt: "Black ripstop shell windbreaker with a hood and zip pockets, laid flat",
+      description: "A lightweight ripstop shell designed for everyday versatility, offering a functional layer of protection against wind and unpredictable weather." }
+  ],
+
+  /* The gap-free mosaic under the jackets. The grid is 12 columns wide and
+     6 rows tall on computers.
+       cols:  [first column, last column]   e.g. [1, 4] = columns 1 to 4
+       rows:  [first row, last row]
+       zoom:  how far to zoom in (1 = no zoom, 2 = twice as close)
+       focus: the point to zoom in on, "left% top%"
+       phone: [columns, rows] the tile covers on phones, where the grid is
+              6 columns wide (use 3 or 6 columns). */
+  collage: [
+    { image: "images/look-hood.jpg", effect: "film", zoom: 1.5, focus: "50% 30%",
+      cols: [1, 4], rows: [1, 6], phone: [6, 3],
+      alt: "Close crop of the shell windbreaker with the hood up" },
+    { image: "images/look-cap-bomber.jpg", effect: "negative", zoom: 2.2, focus: "50% 12%",
+      cols: [5, 7], rows: [1, 2], phone: [3, 2],
+      alt: "Close crop of the cap and raised hand, shown as a photo negative" },
+    { image: "images/look-bomber-standing.jpg", effect: "plain", zoom: 1.5, focus: "50% 22%",
+      cols: [8, 12], rows: [1, 3], phone: [3, 2],
+      alt: "Close crop of the cap and bomber collar" },
+    { image: "images/look-cap-bomber.jpg", effect: "crt", zoom: 1.7, focus: "50% 55%",
+      cols: [5, 7], rows: [3, 6], phone: [3, 3],
+      alt: "Close crop of the cropped bomber's zip front, with scan lines" },
+    { image: "images/look-bomber-standing.jpg", effect: "film", zoom: 2.6, focus: "22% 62%",
+      cols: [8, 10], rows: [4, 6], phone: [3, 3],
+      alt: "Close crop of the bomber's sleeve" },
+    { image: "images/look-cap-bomber.jpg", effect: "film", zoom: 2.4, focus: "50% 90%",
+      cols: [11, 12], rows: [4, 6], phone: [6, 2],
+      alt: "Close crop of the bomber's hem over a white tee and black jeans" }
+  ],
+
+  /* Animation switches. Set any of these to false to turn that piece off.
+     Visitors who ask their device for reduced motion never see any of them. */
+  motion: {
+    heroIntro: true,         // circles draw in, then portrait and logo fade up
+    heroDrift: true,         // the circles and ellipse turn very slowly
+    lookbookParallax: true,  // the three photos move at different speeds
+    ghostPulse: true,        // the ghost-trail copies slowly spread and settle
+    accordion: true,         // product rows slide open and closed
+    rowHover: true,          // product name and thumbnail move on hover/focus
+    collageReveal: true,     // mosaic tiles fade in one after another
+    crtRoll: true,           // scan lines on "crt" photos drift downward
+    footerLogo: true         // footer wordmark slides in from the left
+  }
+};

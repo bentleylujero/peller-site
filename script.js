@@ -1,0 +1,329 @@
+/* ==========================================================================
+   PELLER — SCRIPT
+   --------------------------------------------------------------------------
+   Reads window.SITE (defined in content.js) and builds the page from it.
+   No libraries, no modules: it works when index.html is opened by
+   double-clicking it.
+
+   1. Motion switches (runs immediately, before the page is drawn)
+   2. Helpers
+   3. Fill in the small bits of text
+   4. Opening photo
+   5. Lookbook
+   6. Products accordion
+   7. Collage
+   8. Scroll effects (parallax and reveals)
+   ========================================================================== */
+
+(function () {
+  "use strict";
+
+  const SITE = window.SITE || {};
+  const root = document.documentElement;
+
+
+  /* 1. MOTION SWITCHES ======================================================
+     For every switch that is on in SITE.motion, add a class such as
+     "m-heroIntro" to <html>. style.css only animates things when the
+     matching class is there. This runs while the <head> is still loading,
+     so elements that start hidden never flash on screen first.
+     If the device asks for reduced motion, no classes are added at all. */
+
+  const MOTION_FLAGS = [
+    "heroIntro", "heroDrift", "lookbookParallax", "ghostPulse",
+    "accordion", "rowHover", "collageReveal", "crtRoll", "footerLogo"
+  ];
+
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const motion = SITE.motion || {};
+
+  function motionOn(flag) {
+    return !reduceMotion && motion[flag] !== false;   // missing flags count as on
+  }
+
+  MOTION_FLAGS.forEach(function (flag) {
+    if (motionOn(flag)) root.classList.add("m-" + flag);
+  });
+
+
+  /* 2. HELPERS ============================================================== */
+
+  const EFFECTS = ["plain", "film", "negative", "photocopy", "ghost", "crt"];
+
+  // The ghost effect's extra copies: how far right each one is shifted and
+  // how see-through it is. Listed back to front.
+  const GHOST_COPIES = [
+    { shift: 54, alpha: 0.18 },
+    { shift: 36, alpha: 0.3 },
+    { shift: 18, alpha: 0.5 }
+  ];
+
+  // Create an element with a class and attributes in one line.
+  function el(tag, className, attrs) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    for (const name in attrs || {}) node.setAttribute(name, attrs[name]);
+    return node;
+  }
+
+  // Build one photo with its effect:
+  //   <figure class="photo fx-film [extraClass]">
+  //     [ghost copies]  <img>  <span class="fx-grain">
+  //   </figure>
+  function makePhoto(item, extraClass, lazy) {
+    let effect = item.effect || "plain";
+    if (EFFECTS.indexOf(effect) === -1) {
+      console.warn('Peller: unknown effect "' + effect + '" for ' + item.image + ', using "plain".');
+      effect = "plain";
+    }
+
+    const figure = el("figure", "photo fx-" + effect + (extraClass ? " " + extraClass : ""));
+    if (item.focus) figure.style.setProperty("--focus", item.focus);
+    if (item.zoom) figure.style.setProperty("--zoom", item.zoom);
+
+    // Ghost: faded copies go in first, so they sit behind the main photo
+    if (effect === "ghost") {
+      GHOST_COPIES.forEach(function (copy) {
+        const img = el("img", "fx-ghost-copy", { src: item.image, alt: "", "aria-hidden": "true" });
+        img.style.setProperty("--shift", copy.shift + "px");
+        img.style.setProperty("--alpha", copy.alpha);
+        if (lazy) img.loading = "lazy";
+        figure.appendChild(img);
+      });
+    }
+
+    const img = el("img", effect === "ghost" ? "fx-ghost-main" : "", {
+      src: item.image,
+      alt: item.alt || "",
+      decoding: "async"
+    });
+    if (lazy) img.loading = "lazy";
+    figure.appendChild(img);
+
+    // Grain layer (style.css only shows it for film, negative and photocopy)
+    figure.appendChild(el("span", "fx-grain", { "aria-hidden": "true" }));
+    return figure;
+  }
+
+
+  // Everything below needs the page's HTML to exist, so wait for it.
+  document.addEventListener("DOMContentLoaded", function () {
+    fillText();
+    buildHero();
+    buildLookbook();
+    buildProducts();
+    buildCollage();
+    startScrollEffects();
+  });
+
+
+  /* 3. FILL IN THE SMALL BITS OF TEXT =======================================
+     <span data-site="year"> gets SITE.year, <a data-site-href="instagramUrl">
+     gets SITE.instagramUrl as its link, and so on. */
+
+  function fillText() {
+    document.querySelectorAll("[data-site]").forEach(function (node) {
+      const value = SITE[node.dataset.site];
+      if (value != null) node.textContent = value;
+    });
+    document.querySelectorAll("[data-site-href]").forEach(function (node) {
+      const value = SITE[node.dataset.siteHref];
+      if (value) node.href = value;
+    });
+  }
+
+
+  /* 4. OPENING PHOTO ======================================================== */
+
+  function buildHero() {
+    const slot = document.querySelector("[data-hero]");
+    if (!slot || !SITE.hero) return;
+    const figure = makePhoto(SITE.hero, "hero__photo", false);
+    figure.querySelector("img").setAttribute("fetchpriority", "high");
+    slot.appendChild(figure);
+  }
+
+
+  /* 5. LOOKBOOK =============================================================
+     The layout is designed for exactly three photos, so only the first three
+     entries are used. */
+
+  function buildLookbook() {
+    const slot = document.querySelector("[data-lookbook]");
+    if (!slot) return;
+    (SITE.lookbook || []).slice(0, 3).forEach(function (item) {
+      slot.appendChild(makePhoto(item, "look", true));
+    });
+  }
+
+
+  /* 6. PRODUCTS ACCORDION ===================================================
+     One row per product. Each row is a <button> that opens its panel.
+     Only one panel is open at a time; clicking the open row closes it.
+     The first row starts open. */
+
+  function buildProducts() {
+    const list = document.querySelector("[data-products]");
+    if (!list) return;
+
+    const rows = (SITE.products || []).map(function (product, index) {
+      const id = "product-" + (index + 1);
+      const item = el("li", "product");
+
+      // The row button: thumbnail, name, plus sign
+      const heading = el("h3", "product__heading");
+      const button = el("button", "product__row", {
+        type: "button",
+        "aria-expanded": "false",
+        "aria-controls": id + "-panel",
+        "aria-labelledby": id + "-name"   // screen readers announce just the name
+      });
+
+      const thumb = el("span", "product__thumb");
+      thumb.appendChild(el("img", "", { src: product.image, alt: product.alt || "", loading: "lazy", decoding: "async" }));
+
+      const name = el("span", "product__name", { id: id + "-name" });
+      name.textContent = product.name;
+
+      const icon = el("span", "product__icon", { "aria-hidden": "true" });
+
+      button.append(thumb, name, icon);
+      heading.appendChild(button);
+
+      // The panel: large photo, description, contact button
+      const panel = el("div", "product__panel", { id: id + "-panel", role: "region", "aria-labelledby": id + "-name" });
+      const inner = el("div", "product__panel-inner");
+      const detail = el("div", "product__detail");
+
+      const large = el("div", "product__large");
+      large.appendChild(el("img", "", { src: product.image, alt: product.alt || "", loading: "lazy", decoding: "async" }));
+
+      const text = el("div", "product__text");
+      const description = el("p", "product__desc");
+      description.textContent = product.description;
+
+      const contact = el("a", "product__cta", { href: SITE.instagramUrl || "#", target: "_blank", rel: "noopener" });
+      contact.textContent = "Contact about this piece";
+      const note = el("span", "sr-only");
+      note.textContent = ": " + product.name + " (opens Instagram in a new tab)";
+      contact.appendChild(note);
+
+      text.append(description, contact);
+      detail.append(large, text);
+      inner.appendChild(detail);
+      panel.appendChild(inner);
+
+      item.append(heading, panel);
+      list.appendChild(item);
+
+      button.addEventListener("click", function () {
+        setOpen(openIndex === index ? -1 : index);
+      });
+
+      return { item: item, button: button };
+    });
+
+    let openIndex = -1;
+
+    // Open row number "index" and close every other row (-1 closes them all)
+    function setOpen(index) {
+      openIndex = index;
+      rows.forEach(function (row, i) {
+        const isOpen = i === index;
+        row.item.classList.toggle("is-open", isOpen);
+        row.button.setAttribute("aria-expanded", String(isOpen));
+      });
+    }
+
+    if (rows.length) setOpen(0);
+  }
+
+
+  /* 7. COLLAGE ==============================================================
+     Each tile's cols/rows from content.js become CSS grid positions.
+     cols: [1, 4] means "columns 1 to 4", which CSS writes as "1 / 5". */
+
+  function buildCollage() {
+    const grid = document.querySelector("[data-collage]");
+    if (!grid) return;
+
+    (SITE.collage || []).forEach(function (tile, index) {
+      const figure = makePhoto(tile, "tile", true);
+      const cols = tile.cols || [1, 12];
+      const rows = tile.rows || [1, 1];
+      const phone = tile.phone || [6, 2];
+
+      figure.style.setProperty("--col", cols[0] + " / " + (cols[1] + 1));
+      figure.style.setProperty("--row", rows[0] + " / " + (rows[1] + 1));
+      figure.style.setProperty("--pcol", "span " + phone[0]);
+      figure.style.setProperty("--prow", "span " + phone[1]);
+      figure.style.setProperty("--i", index);   // used to stagger the reveal
+      grid.appendChild(figure);
+    });
+  }
+
+
+  /* 8. SCROLL EFFECTS =======================================================
+     - Lookbook parallax: one requestAnimationFrame handler moves each photo
+       by a slightly different amount as the section scrolls past.
+     - Collage and footer reveals: IntersectionObserver adds "is-revealed"
+       once, when they come into view, and style.css animates from there. */
+
+  // How fast each lookbook photo drifts, back to front. Bigger = more movement.
+  const PARALLAX_SPEEDS = [0.05, 0.1, -0.06];
+
+  function startScrollEffects() {
+    if (motionOn("lookbookParallax")) startParallax();
+    if (motionOn("collageReveal")) revealWhenVisible(document.querySelector("[data-collage]"), 0.2);
+    if (motionOn("footerLogo")) revealWhenVisible(document.querySelector(".footer__mark"), 0.3);
+  }
+
+  function startParallax() {
+    const section = document.querySelector(".lookbook");
+    const photos = Array.from(document.querySelectorAll(".look"));
+    if (!section || !photos.length) return;
+
+    let waiting = false;
+
+    function update() {
+      waiting = false;
+      const box = section.getBoundingClientRect();
+      const screenHeight = window.innerHeight;
+      if (box.bottom < 0 || box.top > screenHeight) return;   // off screen: skip
+
+      // Distance between the section's centre and the screen's centre
+      const offset = box.top + box.height / 2 - screenHeight / 2;
+      const strength = window.innerWidth <= 700 ? 0.3 : 1;     // calmer on phones
+
+      photos.forEach(function (photo, i) {
+        const shift = offset * (PARALLAX_SPEEDS[i] || 0) * strength;
+        photo.style.setProperty("--py", shift.toFixed(1) + "px");
+      });
+    }
+
+    function requestUpdate() {
+      if (waiting) return;
+      waiting = true;
+      window.requestAnimationFrame(update);
+    }
+
+    window.addEventListener("scroll", requestUpdate, { passive: true });
+    window.addEventListener("resize", requestUpdate);
+    update();
+  }
+
+  function revealWhenVisible(target, threshold) {
+    if (!target) return;
+    if (!("IntersectionObserver" in window)) {
+      target.classList.add("is-revealed");
+      return;
+    }
+    const observer = new IntersectionObserver(function (entries) {
+      if (entries.some(function (entry) { return entry.isIntersecting; })) {
+        target.classList.add("is-revealed");
+        observer.disconnect();
+      }
+    }, { threshold: threshold });
+    observer.observe(target);
+  }
+})();
