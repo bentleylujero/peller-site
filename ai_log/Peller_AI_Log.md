@@ -105,3 +105,22 @@ I gave Claude Code a written build spec (`CLAUDE_CODE_PROMPT.md`) for a one-page
 - **About text size:** the full About text is about 60 words, which made 14 lines at 26px on a phone. On phones it is now 22px; on larger screens it stays at 26px as specified.
 
 **Checked:** headless Chrome from `file://` (six products built, Bomber Jacket open first, "Est. 2022", no placeholders left, no console messages); product names at 360px and 1440px; the About box at 390px and 1440px.
+
+## 7. Third session: full-screen opening photo
+
+**Prompt (summary):** I shared the founder's (Kardin's) feedback on the live site, seen on a phone. He liked the layout but preferred the photos in plain black and white with no filter. He also said the opening photo could fill the whole page. I asked for the opening photo to be plain black and white, and for the inverted (negative) look to stay on the other photos that use it.
+
+**What changed**
+- `content.js`: the opening photo's effect went from `negative` to `plain`. Its alt text no longer says "photo negative". `focus` is now `50% 12%`, so wide screens keep the cap in view. The collage tile that uses `negative` is unchanged.
+- `index.html`: the photo slot (`.hero__media`) moved out of the small centred box. It is now the first thing in the opening section, behind the line art and the logo. The wrapper that only existed to centre the logo on the small photo was removed.
+- `style.css`: the photo fills the whole opening screen, edge to edge. The line art and the "difference" logo now sit on top of the photo. The logo shows white over the dark jacket and inverts over lighter areas.
+- **Motion:** the photo now fades in without sliding, because a full-screen photo that slides up would show a gap at the bottom. The circles draw over it and the logo still fades up last. The README's `heroIntro` line was updated.
+
+**What did not work the first time, and the fix**
+- Over the photo's mid-grey backdrop, the top bar and the "Scroll ↓" / "Est. 2022" labels were hard to read. Their grey was almost the same as the backdrop. *Fix:* soft dark fades along only the top 150px and bottom 180px of the photo, plus brighter labels on the opening screen. The middle of the photo is untouched.
+
+**Decisions**
+- On wide screens the portrait photo is cropped to a band from the cap to the chest. The photo is only 920px wide, so it is enlarged on a 1440px screen and looks a little soft. A larger or landscape photo would fix this.
+- The second lookbook photo was the same shot as the opening photo, which was less obvious when the opening photo was a negative. I swapped it for `portrait-cap.jpg`, the close portrait in the Peller cap that had not been used yet. It stays `plain`, with `focus` at `45% 50%` so the cap and face stay in the taller frame.
+
+**Checked:** 375 × 812 and 1440 × 900 in the preview browser. The opening photo uses only `grayscale(1)`, with no grain layer. No console messages and no horizontal scrollbar.

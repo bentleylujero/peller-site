@@ -86,7 +86,7 @@ that animation off completely:
 
 | Switch | What it does |
 |---|---|
-| `heroIntro` | Circles draw in, then the portrait and logo fade up |
+| `heroIntro` | The opening photo fades in as the circles draw, then the logo fades up |
 | `heroDrift` | The circles and ellipse turn slowly (one turn per 2 minutes) |
 | `lookbookParallax` | The three lookbook photos move at different speeds when scrolling |
 | `ghostPulse` | Ghost-effect copies slowly spread and settle |
@@ -127,4 +127,5 @@ whatever the switches say.
 
 - `.claude/launch.json` only tells Claude Code how to preview the site with a
   local server. It is not part of the website and is safe to delete.
-- `images/portrait-cap.jpg` is not used on the page yet; it is kept for later.
+- `images/portrait-cap.jpg` is the second lookbook photo, so it does not
+  repeat the opening photo (`look-cap-bomber.jpg`) right below it.

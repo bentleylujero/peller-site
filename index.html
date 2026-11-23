@@ -62,6 +62,9 @@
 
     <!-- 4.3 Opening -->
     <section class="hero" aria-labelledby="hero-title">
+      <!-- The photo fills the whole opening screen, behind everything else -->
+      <div class="hero__media" data-hero></div>
+
       <!-- Line art. viewBox is the square around the largest circle, so the
            circles always stay whole; the ellipse and lines spill past it. -->
       <svg class="hero__lines" viewBox="270 0 900 900" preserveAspectRatio="xMidYMid meet"
@@ -76,13 +79,10 @@
         <line x1="720" y1="-1000" x2="720" y2="1900" pathLength="1"/>
       </svg>
 
-      <div class="hero__stage">
-        <div class="hero__portrait" data-hero></div>
-        <h1 class="hero__logo" id="hero-title">
-          <svg viewBox="0 0 2442 474" aria-hidden="true" focusable="false"><use href="#peller-logo"/></svg>
-          <span class="sr-only">Peller</span>
-        </h1>
-      </div>
+      <h1 class="hero__logo" id="hero-title">
+        <svg viewBox="0 0 2442 474" aria-hidden="true" focusable="false"><use href="#peller-logo"/></svg>
+        <span class="sr-only">Peller</span>
+      </h1>
 
       <div class="hero__foot">
         <a class="label" href="#lookbook">Scroll <span aria-hidden="true">↓</span></a>

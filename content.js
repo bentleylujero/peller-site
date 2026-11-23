@@ -34,20 +34,21 @@ window.SITE = {
   instagramUrl: "https://www.instagram.com/pellerpellerpeller/",
   about: "Peller is an independent clothing brand founded in 2022, focused on creating contemporary apparel with an emphasis on thoughtful design, quality construction, and sustainability. The brand aims to produce versatile, well-crafted garments for individuals who appreciate timeless design, attention to detail, and responsible production.",
 
-  /* The large photo in the middle of the opening screen. */
+  /* The photo that fills the whole opening screen. On wide screens it is
+     cropped top and bottom, so "focus" decides which band stays in view. */
   hero: {
     image: "images/look-cap-bomber.jpg",
-    effect: "negative",
-    focus: "50% 30%",
-    alt: "Model in a black bomber jacket and cap, shown as a photo negative"
+    effect: "plain",
+    focus: "50% 12%",
+    alt: "Model in a cropped black bomber jacket and cap, one hand on the brim"
   },
 
   /* The overlapping stack of three photos. Only the first three are used. */
   lookbook: [
     { image: "images/look-hood.jpg", effect: "film", focus: "50% 35%",
       alt: "Model in the black shell windbreaker with the hood up, head bowed" },
-    { image: "images/look-cap-bomber.jpg", effect: "plain", focus: "50% 20%",
-      alt: "Model in a cropped black bomber and cap over a white tee" },
+    { image: "images/portrait-cap.jpg", effect: "plain", focus: "45% 50%",
+      alt: "Close portrait of a model in a black Peller cap and white tee, head tilted" },
     { image: "images/look-bomber-standing.jpg", effect: "ghost", focus: "50% 20%",
       alt: "Model in a black bomber jacket and cap, hands clasped" }
   ],
