@@ -1,22 +1,70 @@
 # Peller — one-page site
 
-A one-page website for Peller, built with plain HTML, CSS and JavaScript.
-There is no build step and nothing to install.
+A one-page website and shop for Peller, an independent clothing brand, built
+with plain HTML, CSS and JavaScript. There is no build step and nothing to
+install.
+
+**Team:** Kardin Le, Bentley Lujero, Talay Sartell. Final group project for
+IDSC 3102 Intermediate Programming, University of Minnesota, Fall 2026.
+
+- **Live site:** <https://bentleylujero.github.io/peller-site/>
+- **Code:** <https://github.com/bentleylujero/peller-site>
 
 ```
 index.html        the page structure
 style.css         all styling, photo effects and animations
-content.js        ALL editable text, photos, products and settings
-script.js         builds the page from content.js, runs the accordion and motion
+content.js        ALL editable text, photos, products, sizes, prices and settings
+script.js         builds the page from content.js; runs the accordion, the cart and motion
 images/           photos and the logo
-ai_log/           AI use log for IDSC 3102
+ai_log/           AI use log for IDSC 3102 (.md and .docx)
+CLAUDE_CODE_PROMPT.md   the build prompt the site was first built from
 ```
+
+## Get the code
+
+Either:
+
+- **Download:** open <https://github.com/bentleylujero/peller-site>, click
+  the green **Code** button, then **Download ZIP**, and unzip it; or
+- **Clone with git:** `git clone https://github.com/bentleylujero/peller-site.git`
 
 ## Open the site
 
 Double-click `index.html`. It opens in your browser and works straight from
 the folder (no server needed). The only thing that needs the internet is the
 fonts from Google Fonts; offline, the page falls back to system fonts.
+
+To run it from a local server instead (optional), open a terminal in this
+folder and run `python3 -m http.server 8000`, then go to
+<http://localhost:8000>.
+
+## The shop (add to cart)
+
+Each jacket's panel has size buttons and an **Add to cart** button. The
+**Cart** link in the top bar shows how many items are in the cart and opens
+the cart panel, where shoppers can change quantities (− / +, up to 10 of one
+item), remove items, and send the order.
+
+- **How orders reach Peller:** Peller takes orders on Instagram, so
+  **Send order request** writes the order as a message (each jacket, size and
+  quantity, plus the subtotal when prices are set), copies it, and opens
+  Peller's Instagram so the shopper can paste it into a message. The message
+  also appears in the cart so it can be copied by hand. There is no card
+  payment on the site.
+- **The cart is saved in the shopper's browser** (localStorage), so it is
+  still there after a reload. Nothing is sent anywhere until they send the
+  order themselves.
+- **Prices:** each product in `content.js` has a `price` (a plain number,
+  no $). The current prices ($9–$14) are **low placeholders for the class
+  demo**, not Peller's real prices; replace them before real use. The price
+  shows on the product, in the cart, and as a subtotal. Delete a product's
+  `price` and the cart says prices are confirmed by Peller instead.
+- **Sizes:** `shop.sizes` in `content.js` sets the size buttons for every
+  jacket (now S, M, L, XL). A product can have its own list, e.g.
+  `sizes: ["M", "L"]`, or `sizes: []` for none. A size must be picked before
+  adding to the cart.
+- **Phones:** the top bar has no room for five links, so "Lookbook" is hidden
+  on phones; the opening screen's "Scroll" link goes to the same place.
 
 ## Edit the text
 
@@ -95,6 +143,7 @@ that animation off completely:
 | `collageReveal` | Collage tiles fade in one after another |
 | `crtRoll` | Scan lines on `crt` photos drift downward |
 | `footerLogo` | The faded footer wordmark slides in from the left |
+| `cartPanel` | The cart panel slides in from the right |
 
 Visitors whose device is set to "reduce motion" never see any of these,
 whatever the switches say.
@@ -123,9 +172,46 @@ whatever the switches say.
    `https://YOUR-USERNAME.github.io/peller-site/`.
 5. To update, upload the changed files again; Pages redeploys on its own.
 
+## How it was built with AI
+
+- Kardin supplied the logo, product and model photos, the brand copy and a
+  style reference. The group designed the page with Claude and wrote the
+  design up as a build prompt, `CLAUDE_CODE_PROMPT.md`.
+- Claude Code built the site from that prompt, then made later changes from
+  follow-up prompts: the full-screen opening photo, and the add-to-cart shop.
+- Every prompt, what worked, what didn't and how it was fixed is in
+  `ai_log/Peller_AI_Log.docx` (the same log is in `Peller_AI_Log.md`).
+- To re-run the build: open this folder in Claude Code and give it
+  `CLAUDE_CODE_PROMPT.md`, then the follow-up prompts in the log, in order.
+
+## How we tested
+
+Tested 2 December 2026:
+
+- **Browsers:** Chromium (through Playwright) at 1440, 1280, 768 and 390
+  pixels wide, plus 700, 430 and 360 for the top bar: no console errors, all
+  25 images load, no sideways scrolling, nav links and the jacket rows work
+  with a mouse and with the keyboard, and animations stop when the device
+  asks for reduced motion. Safari and Firefox were not tested yet; check
+  them by hand before the demo.
+- **Cart:** 37 automated checks: a size is required, adding, quantities,
+  removing, the empty cart, the cart surviving a reload, the order message,
+  closing with Esc or by clicking outside, keyboard-only use, screen-reader
+  announcements, and phone widths. Prices and the subtotal were tested on a
+  copy with sample prices.
+- **Google Lighthouse** on the live site (before the cart was added):
+  mobile 99 Performance / 100 Accessibility / 100 Best Practices / 100 SEO,
+  desktop 100 / 100 / 100 / 100. Re-run it after publishing the cart
+  (Chrome → DevTools → Lighthouse → Analyze page load).
+- **Accessibility (axe-core):** 0 violations on the page and in the open
+  cart.
+- **These instructions:** a fresh download from GitHub opened both by
+  double-clicking `index.html` and from a local server.
+
 ## Notes
 
-- `.claude/launch.json` only tells Claude Code how to preview the site with a
-  local server. It is not part of the website and is safe to delete.
+- If you build with Claude Code, it may create a `.claude/` folder with its
+  preview settings. That folder is not part of the website and is left out of
+  the repo.
 - `images/portrait-cap.jpg` is the second lookbook photo, so it does not
   repeat the opening photo (`look-cap-bomber.jpg`) right below it.

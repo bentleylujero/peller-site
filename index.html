@@ -50,10 +50,16 @@
     </a>
     <nav class="topbar__nav" aria-label="Main">
       <ul>
-        <li><a href="#lookbook">Lookbook</a></li>
+        <li class="topbar__nav-lookbook"><a href="#lookbook">Lookbook</a></li>
         <li><a href="#jackets">Jackets</a></li>
         <li><a href="#about">About</a></li>
         <li><a href="#contact">Contact</a></li>
+        <li>
+          <!-- Opens the cart panel; script.js keeps the count and label current -->
+          <button class="topbar__cart" type="button" aria-haspopup="dialog" aria-label="Cart, 0 items" data-cart-open>
+            Cart <span data-cart-count>(0)</span>
+          </button>
+        </li>
       </ul>
     </nav>
   </header>
@@ -129,5 +135,27 @@
       <a class="label footer__top" href="#top">Top <span aria-hidden="true">↑</span></a>
     </div>
   </footer>
+
+  <!-- 4.9 Cart: a panel that slides in from the right, filled by script.js.
+       Peller takes orders on Instagram, so "Send order request" copies the
+       order as a message and opens Peller's Instagram. -->
+  <dialog class="cart" aria-labelledby="cart-title" data-cart>
+    <div class="cart__head">
+      <h2 class="cart__title" id="cart-title">Cart</h2>
+      <button class="cart__close" type="button" data-cart-close>Close<span class="sr-only"> cart</span></button>
+    </div>
+    <p class="cart__empty" data-cart-empty>Your cart is empty.</p>
+    <ul class="cart__list" data-cart-list></ul>
+    <div class="cart__foot" data-cart-foot>
+      <p class="cart__total" data-cart-total-row><span>Subtotal</span><span data-cart-total></span></p>
+      <p class="cart__note" data-cart-note></p>
+      <button class="cart__checkout" type="button" data-cart-checkout>Send order request</button>
+      <p class="cart__status" role="status" data-cart-status></p>
+      <textarea class="cart__message" readonly hidden aria-label="Your order message" data-cart-message></textarea>
+    </div>
+  </dialog>
+
+  <!-- Announces cart changes to screen readers -->
+  <p class="sr-only" aria-live="polite" data-cart-announce></p>
 </body>
 </html>
