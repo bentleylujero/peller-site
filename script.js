@@ -5,10 +5,10 @@
    No libraries, no modules: it works when index.html is opened by
    double-clicking it.
 
-   1. Motion switches (runs immediately, before the page is drawn)
+   1. Motion switches and splash (runs immediately, before the page is drawn)
    2. Helpers
    3. Fill in the small bits of text
-   4. Opening photo
+   4. Opening photo and splash
    5. Lookbook
    6. Products accordion
    7. Collage
@@ -31,7 +31,7 @@
      If the device asks for reduced motion, no classes are added at all. */
 
   const MOTION_FLAGS = [
-    "heroIntro", "heroDrift", "lookbookParallax", "ghostPulse",
+    "heroIntro", "splashFloat", "lookbookParallax", "ghostPulse",
     "accordion", "rowHover", "collageReveal", "crtRoll", "footerLogo",
     "cartPanel"
   ];
@@ -46,6 +46,14 @@
   MOTION_FLAGS.forEach(function (flag) {
     if (motionOn(flag)) root.classList.add("m-" + flag);
   });
+
+  // Splash: decided now too, so the top bar never flashes on screen before
+  // the splash covers it. "is-splash" on <html> hides the top bar and the
+  // opening labels and stops the page from scrolling (style.css section 14).
+  // It is skipped when SITE.splash is false, and when the address points at
+  // a section (like .../#jackets), so shared links land where they should.
+  const showSplash = SITE.splash !== false && !window.location.hash;
+  if (showSplash) root.classList.add("is-splash");
 
 
   /* 2. HELPERS ============================================================== */
@@ -112,6 +120,7 @@
   document.addEventListener("DOMContentLoaded", function () {
     fillText();
     buildHero();
+    buildSplash();
     buildLookbook();
     buildProducts();
     buildCollage();
@@ -136,7 +145,7 @@
   }
 
 
-  /* 4. OPENING PHOTO ======================================================== */
+  /* 4. OPENING PHOTO AND SPLASH ============================================= */
 
   function buildHero() {
     const slot = document.querySelector("[data-hero]");
@@ -144,6 +153,128 @@
     const figure = makePhoto(SITE.hero, "hero__photo", false);
     figure.querySelector("img").setAttribute("fetchpriority", "high");
     slot.appendChild(figure);
+  }
+
+  /* The splash sits on top of the opening photo: the logo floating inside a
+     thin blue 3D box, made of flat <div>s turned in 3D with CSS transforms.
+
+     The box is drawn twice, in two layers that move together:
+       - the logo layer uses "difference" blending (like the top bar), so the
+         logo stays readable over the dark jacket and the light wall;
+       - the lines layer sits on top without blending, so the box stays blue.
+     A see-through button covers the whole screen; clicking it, scrolling,
+     or pressing Enter fades the splash away. */
+
+  const SPLASH_FADE_MS = 700;           // matches the fade in style.css
+  const LOGO_SHAPE = 474 / 2442;        // the wordmark's height ÷ width
+
+  function buildSplash() {
+    const splash = document.querySelector("[data-splash]");
+    if (!splash) return;
+    if (!showSplash) { splash.remove(); return; }
+
+    // Always start at the top of the page, under the splash
+    // ("instant" skips the page's smooth scrolling)
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+
+    const logoLayer = makeSplashLayer("logo");
+    const linesLayer = makeSplashLayer("lines");
+    const enter = el("button", "splash__enter", { type: "button", "aria-label": "Enter the Peller site" });
+    splash.append(logoLayer, linesLayer, enter);
+    splash.hidden = false;
+
+    // While the splash is up, the Tab key only reaches the splash button
+    const rest = Array.from(document.body.children).filter(function (node) {
+      return node !== splash;
+    });
+    rest.forEach(function (node) { node.inert = true; });
+
+    // Size the box to the window: wide on phones, about 60% of big screens
+    function sizeBox() {
+      const vw = window.innerWidth;
+      const width = vw < 700 ? vw * 0.78 : Math.min(vw * 0.6, 1060);
+      const height = width * 0.34;
+      const depth = width * 0.34;
+      const logoWidth = width * 0.76;
+      splash.style.setProperty("--box-perspective", Math.round(width * 1.9) + "px");
+
+      // Front and back draw all four of their edges; top and bottom only
+      // draw their side edges, which are the box's four depth edges.
+      // So every edge of the box is drawn exactly once.
+      linesLayer.querySelector(".splash__box").innerHTML =
+        boxFace(width, height, "translateZ(" + depth / 2 + "px)", "1px") +
+        boxFace(width, height, "translateZ(" + -depth / 2 + "px)", "1px") +
+        boxFace(width, depth, "translateY(" + -height / 2 + "px) rotateX(90deg)", "0 1px") +
+        boxFace(width, depth, "translateY(" + height / 2 + "px) rotateX(90deg)", "0 1px");
+
+      const logo = logoLayer.querySelector(".splash__logo");
+      logo.style.width = logoWidth + "px";
+      logo.style.margin = (-logoWidth * LOGO_SHAPE / 2) + "px 0 0 " + (-logoWidth / 2) + "px";
+    }
+    logoLayer.querySelector(".splash__box").innerHTML =
+      '<div class="splash__logo"><svg viewBox="0 0 2442 474" focusable="false"><use href="#peller-logo"/></svg></div>';
+    sizeBox();
+    window.addEventListener("resize", sizeBox);
+
+    // The box leans a little toward the pointer
+    if (motionOn("splashFloat")) {
+      enter.addEventListener("pointermove", function (event) {
+        splash.style.setProperty("--lean-x", (-(event.clientY / window.innerHeight - 0.5) * 14) + "deg");
+        splash.style.setProperty("--lean-y", ((event.clientX / window.innerWidth - 0.5) * 20) + "deg");
+      });
+      enter.addEventListener("pointerleave", function () {
+        splash.style.setProperty("--lean-x", "0deg");
+        splash.style.setProperty("--lean-y", "0deg");
+      });
+    }
+
+    // Enter the site: fade the splash out, give the page back, then remove it
+    let leaving = false;
+    function enterSite() {
+      if (leaving) return;
+      leaving = true;
+      root.classList.remove("is-splash");
+      splash.classList.add("is-leaving");
+      rest.forEach(function (node) { node.inert = false; });
+      if ("scrollRestoration" in history) history.scrollRestoration = "auto";
+      window.removeEventListener("resize", sizeBox);
+      window.removeEventListener("wheel", onWheel);
+      setTimeout(function () { splash.remove(); }, reduceMotion ? 0 : SPLASH_FADE_MS);
+    }
+
+    enter.addEventListener("click", enterSite);
+    // Scrolling down with a mouse or trackpad also enters
+    function onWheel(event) { if (event.deltaY > 0) enterSite(); }
+    window.addEventListener("wheel", onWheel, { passive: true });
+    // So does swiping up on a phone
+    let touchStartY = null;
+    enter.addEventListener("touchstart", function (event) {
+      touchStartY = event.touches[0].clientY;
+    }, { passive: true });
+    enter.addEventListener("touchend", function (event) {
+      if (touchStartY !== null && touchStartY - event.changedTouches[0].clientY > 40) enterSite();
+      touchStartY = null;
+    });
+  }
+
+  // One splash layer: float (up and down) > lean (toward the pointer) >
+  // sway (side to side) > the box itself. Each level only moves one way,
+  // so the movements add up instead of overwriting each other.
+  function makeSplashLayer(kind) {
+    const layer = el("div", "splash__layer splash__layer--" + kind, { "aria-hidden": "true" });
+    layer.innerHTML =
+      '<div class="splash__float"><div class="splash__lean"><div class="splash__sway">' +
+      '<div class="splash__box"></div></div></div></div>';
+    return layer;
+  }
+
+  // One flat side of the box, centred on the box's middle and then turned
+  // into place. "edges" is the CSS border-width (which edges are drawn).
+  function boxFace(width, height, transform, edges) {
+    return '<div class="splash__face" style="width:' + width + "px;height:" + height + "px;" +
+      "margin:" + -height / 2 + "px 0 0 " + -width / 2 + "px;" +
+      "transform:" + transform + ";border-width:" + edges + '"></div>';
   }
 
 

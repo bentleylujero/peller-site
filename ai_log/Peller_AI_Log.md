@@ -196,3 +196,52 @@ Prices and the subtotal were tested on a copy with sample prices ($180 × 2 + $1
 **How it was checked:**
 - 37 of 37 cart checks pass with prices on: the subtotal is right and the order message lists prices.
 - Lighthouse 12.8 on a local copy, mobile and desktop: 99 / 100 / 96 / 100. Best Practices lost points only because the test machine couldn't load Google Fonts.
+
+---
+
+## Session: Floating 3D logo splash (2 December 2026)
+
+**Who and which tool:** Bentley used Claude Code (Claude Opus 5.5) in the Claude desktop app, inside the `Peller_Site` folder.
+
+**Prompt (summary):** A short back-and-forth, in this order:
+1. "Make a version of the logo that is like a 3D box of the Peller logo, floating. Show me some quick mockups first; don't make anything serious until I agree."
+2. Try mockup E (a thin blue wireframe box with the logo inside) over the opening photo.
+3. A mockup with only the photo and the floating logo in the middle, where clicking takes you into the site.
+4. Remove the blue outline around the edge of the window (not the box), and once you're in the site, no big Peller logo and no crosshair.
+5. "Make it real."
+
+**Mockups first:** Claude made six quick mockups on one scratch page: an extruded wordmark, a black logo box, a cube with the word wrapped around it, a glass block, a blue wireframe box (E), and a white box. Bentley picked E. Two trial pages followed (E over the opening photo, then a splash page that clicks through to the site). None of these touched the real site files, and they were deleted once the real version was built.
+
+**What changed:**
+- `index.html`: a splash slot at the very start of the page. The blue screen frame, the circles-and-crosshair line art and the big opening logo were removed. The page's `<h1>` "Peller" stays, for screen readers only.
+- `script.js`: section 4 now also builds the splash. The box is four flat `<div>`s with blue borders, turned in 3D with CSS transforms, and sized to the window. Clicking anywhere, scrolling down, swiping up or pressing Enter fades it away. While it shows, the rest of the page can't be scrolled or reached with Tab.
+- `style.css`: new section 14, Splash. The screen frame, line art and big-logo styles, and their animations, were removed.
+- `content.js`: a `splash: true` setting (false skips the splash), a `splashFloat` motion switch, and the `heroDrift` switch was removed because the circles it turned are gone.
+- `README.md`: a section on the splash, the motion table, and how it was tested.
+
+**Decisions:**
+- **One page, not two.** The mockup was a separate splash page that loaded the site. The real version is an intro layer inside `index.html` instead, because this is a one-page site: `index.html` stays the page you double-click and the page GitHub Pages serves, and no links or README steps change. The same photo sits underneath, so entering just fades the box away and brings in the top bar.
+- **"Crosshair"** was read as the whole line-art drawing (three circles, the ellipse and the two lines), so all of it was removed.
+- **Two layers for one box.** The logo uses "difference" blending like the top bar, so it reads over both the dark jacket and the light wall. Blending the whole box would have inverted the blue lines too, so the box is drawn twice in two layers that move together: the logo layer blends, and the blue lines sit on top without blending.
+- **Scrolling or swiping also enters.** The page can't scroll while the splash is up, so a visitor who scrolls first would otherwise think the site was stuck.
+- **No outline around the screen.** The splash button covers the whole window, so its keyboard focus outline would have been a frame around the screen, the thing Bentley asked to remove. A small "Enter" label at the bottom shows focus instead.
+- **Every visit, not once per session,** so the splash can be shown again in the demo just by reloading. Links to a section (like `#jackets`) skip it.
+- The box's lines are 1px, to match the site's other thin lines. Over the dark jacket they are faint; they can be made thicker if the group wants.
+
+**What did not work the first time, and the fix:**
+- Claude Code's preview browser only shows a static snapshot of files outside the project folder, so it couldn't run the first mockup page from Claude's scratch folder. *Fix:* the mockups were served from the project's local preview server, from the `.claude` folder that is left out of the repo.
+- After reloading from lower down the page, the splash opened 1px from the top, because the site's smooth scrolling animated the jump back up. *Fix:* the jump uses `behavior: "instant"`.
+- After entering with the keyboard, the next Tab skipped "Skip to content" and landed on the top bar logo. *Fix:* the splash slot moved to the very start of `<body>`, so the skip link comes next.
+- The preview browser kept serving the old `style.css` and `script.js` from its cache, as in an earlier session. Forcing a reload fixed it; visitors aren't affected.
+- Some preview screenshots showed the opening photo as black while it faded in. The page itself was fine: the photo had loaded and was visible. This was the screenshot timing.
+
+**How it was checked:** in Claude Code's preview browser (Chromium) at desktop width and at 375 × 812:
+- the splash covers the page on load, the top bar and labels are hidden, and the page can't scroll or be tabbed past the splash;
+- clicking, a scroll-wheel event, and Tab then Enter each enter the site; the top bar fades in and scrolling works;
+- after entering, the next Tab reaches "Skip to content";
+- a link to `#jackets` or `#about` opens with no splash;
+- the page starts at the top even after a reload from far down;
+- on a 375px phone the box stays inside the screen (24px to 350px), with no sideways scrolling;
+- no console errors.
+
+Not re-run after this change: the 37 cart checks, Lighthouse, axe-core, and Safari and Firefox.

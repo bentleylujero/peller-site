@@ -44,6 +44,12 @@ window.SITE = {
     alt: "Model in a cropped black bomber jacket and cap, one hand on the brim"
   },
 
+  /* The splash: the first screen visitors see. It is just the opening photo
+     above with the logo floating inside a thin blue box. Clicking anywhere
+     (or scrolling, or pressing Enter) fades it away and shows the site.
+     Set this to false to skip the splash and open straight onto the site. */
+  splash: true,
+
   /* The overlapping stack of three photos. Only the first three are used. */
   lookbook: [
     { image: "images/look-hood.jpg", effect: "film", focus: "50% 35%",
@@ -122,8 +128,8 @@ window.SITE = {
   /* Animation switches. Set any of these to false to turn that piece off.
      Visitors who ask their device for reduced motion never see any of them. */
   motion: {
-    heroIntro: true,         // circles draw in, then portrait and logo fade up
-    heroDrift: true,         // the circles and ellipse turn very slowly
+    heroIntro: true,         // opening photo fades in, then the splash box fades up
+    splashFloat: true,       // splash box floats, sways and leans toward the pointer
     lookbookParallax: true,  // the three photos move at different speeds
     ghostPulse: true,        // the ghost-trail copies slowly spread and settle
     accordion: true,         // product rows slide open and closed

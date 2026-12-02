@@ -25,10 +25,18 @@
   <script src="script.js"></script>
 </head>
 <body id="top">
+  <!-- 4.1 Splash: the first screen. The opening photo shows through it, with
+       the logo floating inside a thin blue box; clicking anywhere enters the
+       site. script.js builds it (only when SITE.splash is on) and removes it
+       once the visitor enters. Without JavaScript it stays hidden.
+       It comes first so that, after entering, the next Tab reaches
+       "Skip to content". -->
+  <div class="splash" data-splash hidden></div>
+
   <a class="skip-link" href="#main">Skip to content</a>
 
   <!-- Shared SVG pieces, defined once and reused:
-       #peller-logo is the wordmark (used in the top bar, the opening and the footer)
+       #peller-logo is the wordmark (used in the top bar, the splash and the footer)
        #grain is the film-grain filter used by the photo effects in style.css -->
   <svg class="svg-defs" aria-hidden="true" focusable="false">
     <symbol id="peller-logo" viewBox="0 0 2442 474">
@@ -39,9 +47,6 @@
       <feColorMatrix type="saturate" values="0"/>
     </filter>
   </svg>
-
-  <!-- 4.1 Screen frame: a thin blue border around the whole window -->
-  <div class="screen-frame" aria-hidden="true"></div>
 
   <!-- 4.2 Top bar -->
   <header class="topbar">
@@ -68,27 +73,12 @@
 
     <!-- 4.3 Opening -->
     <section class="hero" aria-labelledby="hero-title">
-      <!-- The photo fills the whole opening screen, behind everything else -->
+      <!-- The photo fills the whole opening screen -->
       <div class="hero__media" data-hero></div>
 
-      <!-- Line art. viewBox is the square around the largest circle, so the
-           circles always stay whole; the ellipse and lines spill past it. -->
-      <svg class="hero__lines" viewBox="270 0 900 900" preserveAspectRatio="xMidYMid meet"
-           aria-hidden="true" focusable="false">
-        <g class="hero__orbit">
-          <circle cx="720" cy="450" r="200" pathLength="1"/>
-          <circle cx="720" cy="450" r="310" pathLength="1"/>
-          <circle cx="720" cy="450" r="430" pathLength="1"/>
-          <ellipse cx="720" cy="450" rx="700" ry="170" pathLength="1"/>
-        </g>
-        <line x1="-1000" y1="450" x2="2440" y2="450" pathLength="1"/>
-        <line x1="720" y1="-1000" x2="720" y2="1900" pathLength="1"/>
-      </svg>
-
-      <h1 class="hero__logo" id="hero-title">
-        <svg viewBox="0 0 2442 474" aria-hidden="true" focusable="false"><use href="#peller-logo"/></svg>
-        <span class="sr-only">Peller</span>
-      </h1>
+      <!-- The big logo now lives on the splash, so the page heading is for
+           screen readers only -->
+      <h1 class="sr-only" id="hero-title">Peller</h1>
 
       <div class="hero__foot">
         <a class="label" href="#lookbook">Scroll <span aria-hidden="true">↓</span></a>

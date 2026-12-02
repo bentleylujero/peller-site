@@ -4,7 +4,7 @@
     1. Design tokens
     2. Base and helpers
     3. Photo effects (plain, film, negative, photocopy, ghost, crt)
-    4. Screen frame and top bar
+    4. Top bar
     5. Opening (hero)
     6. Lookbook
     7. Products (white band + accordion)
@@ -13,6 +13,8 @@
    10. Footer
    11. Motion (each block is switched on by a flag in content.js)
    12. Reduced motion
+   13. Cart panel
+   14. Splash (the first screen: floating logo in a blue box)
    ========================================================================== */
 
 
@@ -25,8 +27,8 @@
   --muted-dark: #8E8E94;   /* small labels on dark */
   --muted-light: #5B5B60;  /* small labels on white */
   --body-light: #3A3A3F;   /* paragraph text on white */
-  --line: rgba(242, 241, 237, 0.14);  /* line art and the About box border */
-  --accent: #2B2BFF;       /* screen frame, plus signs, contact button */
+  --line: rgba(242, 241, 237, 0.14);  /* the About box border */
+  --accent: #2B2BFF;       /* splash box, plus signs, contact button */
 
   --font-display: "Oswald", "Arial Narrow", sans-serif;
   --font-body: "Inter Tight", "Helvetica Neue", Arial, sans-serif;
@@ -143,7 +145,7 @@ a.label:hover { color: var(--paper); }
 
 /* The logo SVG keeps the wordmark's proportions */
 .topbar__logo svg,
-.hero__logo svg,
+.splash__logo svg,
 .footer__mark svg {
   aspect-ratio: 2442 / 474;
   height: auto;
@@ -261,16 +263,7 @@ a.label:hover { color: var(--paper); }
 }
 
 
-/* 4. SCREEN FRAME AND TOP BAR ============================================= */
-
-/* A 1px blue border fixed to the window, above everything, never clickable */
-.screen-frame {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  border: 1px solid var(--accent);
-  pointer-events: none;
-}
+/* 4. TOP BAR ============================================================== */
 
 /* White + "difference" blending: the bar turns light on dark areas and dark
    on the white band, so it stays readable over anything. The negative margin
@@ -354,36 +347,12 @@ a.label:hover { color: var(--paper); }
   isolation: isolate;
   min-height: max(640px, 100vh);
   min-height: max(640px, 100svh);  /* phones: ignore the collapsing browser bar */
-  display: grid;
-  place-items: center;
   background: var(--ink);
 }
 
-/* Line art. "meet" scales the drawing down until the largest circle fits,
-   so the circles are never cropped. The ellipse and the two lines are
-   allowed to spill past the drawing and are cut off by the section edge. */
-.hero__lines {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  overflow: visible;
-  fill: none;
-  stroke: var(--line);
-  stroke-width: 1;
-}
-/* Thicker strokes where the drawing is scaled down, so lines stay about 1px */
-@media (max-width: 1000px) { .hero__lines { stroke-width: 1.2; } }
-@media (max-width: 700px)  { .hero__lines { stroke-width: 2.3; } }
-
-.hero__orbit {
-  transform-box: fill-box;     /* rotate around the centre of the circles */
-  transform-origin: center;
-}
-
-/* The photo fills the whole section, edge to edge, behind the line art and
-   the logo. It is cropped to fit (object-fit: cover in section 3). */
+/* The photo fills the whole section, edge to edge. It is cropped to fit
+   (object-fit: cover in section 3). The big logo is on the splash
+   (section 14), which floats over this same photo. */
 .hero__media {
   position: absolute;
   inset: 0;
@@ -402,17 +371,6 @@ a.label:hover { color: var(--paper); }
     linear-gradient(to bottom, rgba(11, 11, 13, 0.6) 0, rgba(11, 11, 13, 0) 150px),
     linear-gradient(to top, rgba(11, 11, 13, 0.75) 0, rgba(11, 11, 13, 0) 180px);
 }
-
-/* The h1, centred on the section (the only grid item; the rest are absolute).
-   White + "difference": white over the dark jacket, inverted over light areas. */
-.hero__logo {
-  position: relative;
-  width: 86%;
-  color: #fff;
-  mix-blend-mode: difference;
-  pointer-events: none;
-}
-.hero__logo svg { width: 100%; }
 
 .hero__foot {
   position: absolute;
@@ -790,27 +748,15 @@ a.label:hover { color: var(--paper); }
    SITE.motion, e.g. "m-heroIntro". Each block below only runs with its class,
    so turning a switch off in content.js removes that animation completely. */
 
-/* Opening: the photo fades in while the circles draw over it, then the logo
-   fades up. The photo only fades (no slide), so its edges never show a gap. */
+/* Opening: the photo fades in, then the splash box fades up over it.
+   The photo only fades (no slide), so its edges never show a gap. */
 .m-heroIntro .hero__media {
   animation: fade-in 1.2s var(--ease) backwards;
 }
-.m-heroIntro .hero__lines circle,
-.m-heroIntro .hero__lines ellipse,
-.m-heroIntro .hero__lines line {
-  animation: draw-line 1.8s var(--ease) backwards;
-}
-.m-heroIntro .hero__lines circle:nth-child(2) { animation-delay: 0.15s; }
-.m-heroIntro .hero__lines circle:nth-child(3) { animation-delay: 0.3s; }
-.m-heroIntro .hero__lines ellipse { animation-delay: 0.45s; }
-.m-heroIntro .hero__logo {
-  animation: fade-up 0.8s var(--ease) 1.25s backwards;
+.m-heroIntro .splash__layer {
+  animation: fade-up 0.9s var(--ease) 0.7s backwards;
 }
 
-@keyframes draw-line {
-  from { stroke-dasharray: 1; stroke-dashoffset: 1; }
-  to   { stroke-dasharray: 1; stroke-dashoffset: 0; }
-}
 @keyframes fade-in {
   from { opacity: 0; }
 }
@@ -819,9 +765,19 @@ a.label:hover { color: var(--paper); }
   to   { opacity: 1; transform: none; }
 }
 
-/* Opening: the circles and ellipse turn once every 120 seconds */
-.m-heroDrift .hero__orbit { animation: orbit 120s linear infinite; }
-@keyframes orbit { to { transform: rotate(360deg); } }
+/* Splash: the box bobs up and down and sways slowly from side to side, and
+   leans toward the pointer (script.js sets --lean-x and --lean-y) */
+.m-splashFloat .splash__float { animation: splash-float 6s ease-in-out infinite; }
+.m-splashFloat .splash__sway { animation: splash-sway 14s ease-in-out infinite; }
+.m-splashFloat .splash__lean { transition: transform 0.8s var(--ease); }
+@keyframes splash-float {
+  0%, 100% { transform: translateY(-12px); }
+  50%      { transform: translateY(12px); }
+}
+@keyframes splash-sway {
+  0%, 100% { transform: rotateX(-12deg) rotateY(-24deg); }
+  50%      { transform: rotateX(-6deg) rotateY(24deg); }
+}
 
 /* Lookbook: parallax is done in script.js (it sets --py on each photo) */
 
@@ -1042,3 +998,92 @@ a.label:hover { color: var(--paper); }
 .m-cartPanel .cart[open]::backdrop { animation: cart-fade 0.35s var(--ease); }
 @keyframes cart-in { from { transform: translateX(100%); } }
 @keyframes cart-fade { from { opacity: 0; } }
+
+
+/* 14. SPLASH ============================================================== */
+/* The first screen: the opening photo with the logo floating inside a thin
+   blue 3D box. script.js builds it and adds "is-splash" to <html> while it
+   is showing. Nothing here is a real 3D model: the box is four flat <div>s
+   with blue borders, turned in 3D with CSS transforms. */
+
+/* While the splash is up: no scrolling, and the top bar, the "Scroll" /
+   "Est." labels and the photo's dark edge fades are hidden */
+.is-splash body { overflow: hidden; }
+.is-splash .topbar,
+.is-splash .hero__foot,
+.is-splash .hero__media::after {
+  opacity: 0;
+  visibility: hidden;
+}
+/* ...and they fade back in when the visitor enters */
+.topbar,
+.hero__foot,
+.hero__media::after {
+  transition: opacity 0.8s var(--ease) 0.2s, visibility 0s;
+}
+
+/* Each layer covers the window and centres the box. The layers are not
+   grouped in a wrapper on purpose: a wrapper would stop the logo layer's
+   "difference" blending from reaching the photo underneath. */
+.splash__layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  perspective: var(--box-perspective, 1800px);
+  pointer-events: none;
+  transition: opacity 0.7s var(--ease), visibility 0s linear 0.7s;
+}
+.splash__layer--logo { color: #fff; mix-blend-mode: difference; }
+
+/* The nested pieces all keep their children in 3D */
+.splash__float,
+.splash__lean,
+.splash__sway,
+.splash__box { transform-style: preserve-3d; }
+
+.splash__lean { transform: rotateX(var(--lean-x, 0deg)) rotateY(var(--lean-y, 0deg)); }
+.splash__sway { transform: rotateX(-10deg) rotateY(-22deg); }   /* resting angle */
+.splash__box { position: relative; width: 0; height: 0; }
+
+/* script.js sets each face's size, position and which borders it draws */
+.splash__face {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 0 solid var(--accent);
+}
+.splash__logo { position: absolute; left: 0; top: 0; }
+.splash__logo svg { width: 100%; }
+
+/* The see-through button over everything: clicking anywhere enters.
+   No outline around the screen; keyboard focus shows "Enter" instead. */
+.splash__enter {
+  position: fixed;
+  inset: 0;
+  z-index: 1001;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.splash__enter:focus-visible { outline: none; }
+.splash__enter::after {
+  content: "Enter";
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  padding: 14px 0;
+  font: 11px/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--paper);
+  opacity: 0;
+  transition: opacity 0.3s var(--ease);
+}
+.splash__enter:focus-visible::after { opacity: 1; }
+
+/* Leaving: the box fades out and the button stops catching clicks */
+.splash.is-leaving .splash__layer { opacity: 0; visibility: hidden; }
+.splash.is-leaving .splash__enter { visibility: hidden; }

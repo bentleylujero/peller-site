@@ -38,6 +38,26 @@ To run it from a local server instead (optional), open a terminal in this
 folder and run `python3 -m http.server 8000`, then go to
 <http://localhost:8000>.
 
+## The splash (first screen)
+
+The site opens on a splash: the opening photo with the Peller logo floating
+inside a thin blue 3D box. Clicking anywhere, scrolling, swiping up or
+pressing Enter fades the splash away and shows the site underneath, on the
+same photo.
+
+- **Turn it off:** set `splash: false` in `content.js`. The site then opens
+  straight onto the photo.
+- **Shared links skip it:** a link to a section, like `.../#jackets`, goes
+  straight there with no splash.
+- **How the box is made:** it is not an image or a 3D model. It is four flat
+  `<div>`s with blue borders, turned in 3D with CSS transforms (`script.js`
+  section 4, `style.css` section 14). The logo inside uses "difference"
+  blending like the top bar, so it stays readable over the dark jacket and
+  the light wall.
+- **Motion:** `splashFloat` in `content.js` makes the box bob, sway and lean
+  toward the pointer. With it off, or with "reduce motion" on, the box sits
+  still at a slight angle.
+
 ## The shop (add to cart)
 
 Each jacket's panel has size buttons and an **Add to cart** button. The
@@ -134,8 +154,8 @@ that animation off completely:
 
 | Switch | What it does |
 |---|---|
-| `heroIntro` | The opening photo fades in as the circles draw, then the logo fades up |
-| `heroDrift` | The circles and ellipse turn slowly (one turn per 2 minutes) |
+| `heroIntro` | The opening photo fades in, then the splash box fades up |
+| `splashFloat` | The splash box bobs, sways slowly and leans toward the pointer |
 | `lookbookParallax` | The three lookbook photos move at different speeds when scrolling |
 | `ghostPulse` | Ghost-effect copies slowly spread and settle |
 | `accordion` | Product rows slide open and closed; + turns into − |
@@ -178,7 +198,8 @@ whatever the switches say.
   style reference. The group designed the page with Claude and wrote the
   design up as a build prompt, `CLAUDE_CODE_PROMPT.md`.
 - Claude Code built the site from that prompt, then made later changes from
-  follow-up prompts: the full-screen opening photo, and the add-to-cart shop.
+  follow-up prompts: the full-screen opening photo, the add-to-cart shop, and
+  the splash with the floating 3D logo (picked from quick mockups first).
 - Every prompt, what worked, what didn't and how it was fixed is in
   `ai_log/Peller_AI_Log.docx` (the same log is in `Peller_AI_Log.md`).
 - To re-run the build: open this folder in Claude Code and give it
@@ -211,6 +232,13 @@ Tested 2 December 2026:
   cart.
 - **These instructions:** a fresh download from GitHub opened both by
   double-clicking `index.html` and from a local server.
+- **Splash (added later the same day):** checked in Claude Code's preview
+  browser (Chromium) at desktop width and at 375 × 812: it covers the page
+  on load, and clicking, scrolling or Enter shows the site. After entering,
+  the next Tab goes to "Skip to content". Section links skip the splash, the
+  box fits a phone screen, there is no sideways scrolling and no console
+  errors. The cart checks, Lighthouse and axe-core were not re-run after this
+  change.
 
 ## Notes
 
