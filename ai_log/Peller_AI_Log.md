@@ -124,3 +124,53 @@ I gave Claude Code a written build spec (`CLAUDE_CODE_PROMPT.md`) for a one-page
 - The second lookbook photo was the same shot as the opening photo, which was less obvious when the opening photo was a negative. I swapped it for `portrait-cap.jpg`, the close portrait in the Peller cap that had not been used yet. It stays `plain`, with `focus` at `45% 50%` so the cap and face stay in the taller frame.
 
 **Checked:** 375 × 812 and 1440 × 900 in the preview browser. The opening photo uses only `grayscale(1)`, with no grain layer. No console messages and no horizontal scrollbar.
+
+
+---
+
+## Session: Verification run (2 December 2026)
+
+**Who and which tool:** Bentley ran Claude Code on his laptop, from a verification prompt Claude wrote in the group's Claude Project chat.
+
+**Prompt (summary):** Test the whole site and check it against the Deliver rubric and our Prelims, without changing any project files, and write a report with evidence for every result.
+
+**What changed:** Nothing in the site. Claude Code wrote `Peller_Verification/VERIFICATION_REPORT.md` (outside this folder) with screenshots, Lighthouse reports and a test zip.
+
+**Results:** The site passed every test: no console errors at four screen sizes, all 25 images load, the jacket rows work by mouse and keyboard, and the live site matches the repo. Lighthouse on the live site scored mobile 99/100/100/100 and desktop 100/100/100/100 (Performance, Accessibility, Best Practices, SEO). axe-core found 0 accessibility violations. What it flagged: no slide deck or demo video yet, the README wasn't a full replication guide, the build prompt wasn't in the repo, this log needed a Word copy, and there was no add-to-cart.
+
+**What did not work the first time, and the fix:** Canvas needed a sign-in, so it couldn't check what had been submitted. That stays a manual check.
+
+---
+
+## Session: Add to cart, README and Word copy of this log (2 December 2026)
+
+**Who and which tool:** Bentley asked Claude, in the group's Claude Project chat with access to the project folder, to fix what the verification run found that didn't need the group: add an add-to-cart, finish the README, and make a .docx copy of this log.
+
+**Prompt (summary):** "Have it so you can add to cart on items, and satisfy anything that can be done without me: the README and a .docx AI log."
+
+**What changed:**
+- `index.html`: a Cart button in the top bar, a cart panel (an HTML `<dialog>`), and a hidden live region that announces cart changes to screen readers.
+- `script.js`: new section 9, Cart. Each jacket panel now has size buttons and an Add to cart button. The cart is saved in localStorage, so it survives a reload. In the cart panel, shoppers can change quantities (− / +, up to 10), remove items, and press "Send order request". Peller sells on Instagram, so that button writes the order as a message, copies it, and opens Peller's Instagram. Prices and a subtotal appear only when a product has a `price` in content.js.
+- `content.js`: a `shop` block (sizes S, M, L, XL and the currency sign) and a `cartPanel` animation switch.
+- `style.css`: styles for the size buttons, Add to cart, the cart panel and its slide-in.
+- `README.md`: team and course, live site and repo links, a "Get the code" step, an optional local server, how the shop works, how it was built with AI, and how we tested it. The out-of-date `.claude` note was fixed.
+- `.gitignore`: `CLAUDE_CODE_PROMPT.md` is no longer ignored, so the build prompt goes into the repo with the other AI docs.
+- `ai_log/Peller_AI_Log.docx`: a Word copy of this log, made with pandoc, since the labs used .docx logs.
+
+**Decisions:**
+- No prices were invented: the cart works without them and says Peller confirms prices. Adding `price: 180,` to a product turns prices and the subtotal on.
+- The sizes S–XL are a starting point. Kardin should confirm which sizes each jacket comes in.
+- There's no card checkout. Orders go to Peller's Instagram, which is how the brand sells now.
+
+**What did not work the first time, and the fix:**
+- With a fifth item in the top bar, the nav wrapped onto two lines on phones (measured with the real Inter Tight font: about 24 px spare, and the cart button needs about 50). Fix: on phones only, the "Lookbook" link is hidden; the opening screen's "Scroll" link goes to the same section. Desktop still shows all five.
+- In the first test script, clicking size "L" also matched "XL". The fix was to the test (exact text match), not the site.
+- Lighthouse couldn't be run from Claude's test environment, so the README gives the earlier live-site scores and says to re-run Lighthouse after publishing.
+
+**How it was checked:** Playwright (Chromium) ran 37 cart checks, all passing:
+- adding with and without a size, quantities, removing, and the empty cart;
+- the cart surviving a reload, the order message, and Instagram opening;
+- closing with Esc and by clicking outside, keyboard-only use, and screen-reader announcements;
+- phone widths 700, 430, 390 and 360 (nav on one line, nothing off-screen), and reduced motion.
+
+Prices and the subtotal were tested on a copy with sample prices ($180 × 2 + $145.50 = $505.50). A re-check of the whole page at 1440 and 390 wide found 0 errors, all 25 images loading, and 0 axe-core violations on the page and in the open cart.
