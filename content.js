@@ -15,7 +15,8 @@
    HOW TO ADD A PRODUCT
      Copy one of the { name, image, alt, description } blocks inside
      "products", paste it after the last one (keep the comma between blocks),
-     and change the four values. The page adds the new row automatically.
+     and change the four values. The page adds the new row automatically,
+     with its own size buttons and Add to cart button.
 
    HOW TO CHANGE A PHOTO EFFECT
      Change the "effect" word to one of:
@@ -53,24 +54,38 @@ window.SITE = {
       alt: "Model in a black bomber jacket and cap, hands clasped" }
   ],
 
+  /* SHOP SETTINGS (add to cart)
+       sizes:    the size buttons shown on every jacket. A product can have
+                 its own list instead, e.g.  sizes: ["M", "L"]
+                 Use  sizes: []  for no size buttons.
+       currency: put in front of prices.
+     PRICES: each product's  price  (a plain number, no $) shows on the page,
+     in the cart, and as a subtotal. The prices below are low PLACEHOLDERS
+     for the class demo: replace them with Peller's real prices. Delete a
+     product's price to show "Prices are confirmed by Peller" instead. */
+  shop: {
+    sizes: ["S", "M", "L", "XL"],
+    currency: "$"
+  },
+
   /* One row per jacket, in this order. Add as many as you like. */
   products: [
-    { name: "Bomber Jacket", image: "images/jacket-quilted-bomber.jpg",
+    { name: "Bomber Jacket", price: 12, image: "images/jacket-quilted-bomber.jpg",
       alt: "Black reversible nylon bomber jacket with a quilted collar, laid flat",
       description: "A modern take on the classic bomber, featuring a reversible nylon construction that offers two distinct looks in one versatile piece." },
-    { name: "Harrington Jacket", image: "images/jacket-zip-harrington.jpg",
+    { name: "Harrington Jacket", price: 14, image: "images/jacket-zip-harrington.jpg",
       alt: "Black wool Harrington jacket with a zip front and collar, laid flat",
       description: "A structured Harrington jacket crafted from 100% wool, combining a refined feel with a timeless silhouette and everyday versatility." },
-    { name: "Chore Jacket", image: "images/jacket-chore.jpg",
+    { name: "Chore Jacket", price: 10, image: "images/jacket-chore.jpg",
       alt: "Washed black cotton chore jacket, laid flat",
       description: "A 100% cotton workwear-inspired jacket with a relaxed silhouette, functional detailing, and an emphasis on everyday wearability." },
-    { name: "Blue Denim Jacket", image: "images/jacket-raw-denim.jpg",
+    { name: "Blue Denim Jacket", price: 11, image: "images/jacket-raw-denim.jpg",
       alt: "Indigo denim jacket with two flap chest pockets, laid flat",
       description: "A Type II-inspired denim jacket crafted from 13 oz denim, reinterpreting a classic workwear silhouette with a structured feel and timeless appeal." },
-    { name: "Black Denim Jacket", image: "images/jacket-black-denim.jpg",
+    { name: "Black Denim Jacket", price: 11, image: "images/jacket-black-denim.jpg",
       alt: "Black denim jacket, laid flat",
       description: "A Type III denim jacket constructed from substantial 16 oz denim, offering a durable, structured feel with a clean, understated look." },
-    { name: "Shell Windbreaker", image: "images/jacket-hooded-shell.jpg",
+    { name: "Shell Windbreaker", price: 9, image: "images/jacket-hooded-shell.jpg",
       alt: "Black ripstop shell windbreaker with a hood and zip pockets, laid flat",
       description: "A lightweight ripstop shell designed for everyday versatility, offering a functional layer of protection against wind and unpredictable weather." }
   ],
@@ -115,6 +130,7 @@ window.SITE = {
     rowHover: true,          // product name and thumbnail move on hover/focus
     collageReveal: true,     // mosaic tiles fade in one after another
     crtRoll: true,           // scan lines on "crt" photos drift downward
-    footerLogo: true         // footer wordmark slides in from the left
+    footerLogo: true,        // footer wordmark slides in from the left
+    cartPanel: true          // the cart slides in from the right
   }
 };

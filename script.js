@@ -13,6 +13,7 @@
    6. Products accordion
    7. Collage
    8. Scroll effects (parallax and reveals)
+   9. Cart (add to cart, the cart panel, the order request)
    ========================================================================== */
 
 (function () {
@@ -31,7 +32,8 @@
 
   const MOTION_FLAGS = [
     "heroIntro", "heroDrift", "lookbookParallax", "ghostPulse",
-    "accordion", "rowHover", "collageReveal", "crtRoll", "footerLogo"
+    "accordion", "rowHover", "collageReveal", "crtRoll", "footerLogo",
+    "cartPanel"
   ];
 
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -114,6 +116,7 @@
     buildProducts();
     buildCollage();
     startScrollEffects();
+    cart.start();
   });
 
 
@@ -199,16 +202,82 @@
       large.appendChild(el("img", "", { src: product.image, alt: product.alt || "", loading: "lazy", decoding: "async" }));
 
       const text = el("div", "product__text");
+
+      // Price, only if content.js gives one
+      if (hasPrice(product)) {
+        const price = el("p", "product__price");
+        price.textContent = formatPrice(product.price);
+        text.appendChild(price);
+      }
+
       const description = el("p", "product__desc");
       description.textContent = product.description;
+      text.appendChild(description);
 
-      const contact = el("a", "product__cta", { href: SITE.instagramUrl || "#", target: "_blank", rel: "noopener" });
+      // Size buttons (radio buttons underneath, so they work with a keyboard)
+      const sizes = sizesFor(product);
+      let sizeGroup = null;
+      if (sizes.length) {
+        sizeGroup = el("fieldset", "product__sizes");
+        const legend = el("legend", "product__sizes-label");
+        legend.textContent = "Size";
+        sizeGroup.appendChild(legend);
+        sizes.forEach(function (size) {
+          const option = el("label", "size");
+          const input = el("input", "", { type: "radio", name: id + "-size", value: size });
+          const face = el("span", "size__face");
+          face.textContent = size;
+          option.append(input, face);
+          sizeGroup.appendChild(option);
+        });
+        text.appendChild(sizeGroup);
+      }
+
+      // Add to cart, plus the original Instagram contact link
+      const actions = el("div", "product__actions");
+      const add = el("button", "product__cta product__add", { type: "button" });
+      add.textContent = "Add to cart";
+      const addNote = el("span", "sr-only");
+      addNote.textContent = ": " + product.name;
+      add.appendChild(addNote);
+
+      const contact = el("a", "product__contact", { href: SITE.instagramUrl || "#", target: "_blank", rel: "noopener" });
       contact.textContent = "Contact about this piece";
       const note = el("span", "sr-only");
       note.textContent = ": " + product.name + " (opens Instagram in a new tab)";
       contact.appendChild(note);
 
-      text.append(description, contact);
+      actions.append(add, contact);
+      const hint = el("p", "product__hint", { role: "status" });
+      text.append(actions, hint);
+
+      let resetLabel = null;
+      add.addEventListener("click", function () {
+        let size = "";
+        if (sizeGroup) {
+          const chosen = sizeGroup.querySelector("input:checked");
+          if (!chosen) {
+            hint.textContent = "Choose a size first.";
+            sizeGroup.querySelector("input").focus();
+            return;
+          }
+          size = chosen.value;
+        }
+        hint.textContent = "";
+        cart.add(product.name, size);
+
+        // Brief "Added" confirmation on the button itself
+        add.firstChild.textContent = "Added ✓";
+        add.classList.add("is-added");
+        clearTimeout(resetLabel);
+        resetLabel = setTimeout(function () {
+          add.firstChild.textContent = "Add to cart";
+          add.classList.remove("is-added");
+        }, 1600);
+      });
+      if (sizeGroup) {
+        sizeGroup.addEventListener("change", function () { hint.textContent = ""; });
+      }
       detail.append(large, text);
       inner.appendChild(detail);
       panel.appendChild(inner);
@@ -326,4 +395,297 @@
     }, { threshold: threshold });
     observer.observe(target);
   }
+
+
+  /* 9. CART =================================================================
+     The cart is a list of lines like { name: "Bomber Jacket", size: "M",
+     qty: 2 }. It is saved in the browser (localStorage), so it is still there
+     after a reload. Prices and sizes come from content.js (SITE.shop and each
+     product). Peller takes orders on Instagram, so checking out builds the
+     order as a message, copies it, and opens Peller's Instagram. */
+
+  const CART_KEY = "peller-cart";
+  const MAX_QTY = 10;
+  const shop = SITE.shop || {};
+
+  function hasPrice(product) {
+    return product && typeof product.price === "number" && isFinite(product.price);
+  }
+
+  function formatPrice(amount) {
+    const whole = Math.round(amount * 100) % 100 === 0;
+    return (shop.currency || "$") + amount.toLocaleString("en-US", {
+      minimumFractionDigits: whole ? 0 : 2,
+      maximumFractionDigits: 2
+    });
+  }
+
+  function sizesFor(product) {
+    const sizes = product.sizes || shop.sizes || [];
+    return Array.isArray(sizes) ? sizes.map(String) : [];
+  }
+
+  function findProduct(name) {
+    return (SITE.products || []).filter(function (p) { return p.name === name; })[0] || null;
+  }
+
+  const cart = (function () {
+    let lines = [];
+    let ui = null;
+
+    // Read the saved cart, dropping anything that no longer matches content.js
+    function load() {
+      let saved = [];
+      try { saved = JSON.parse(window.localStorage.getItem(CART_KEY) || "[]"); }
+      catch (e) { saved = []; }
+      if (!Array.isArray(saved)) return [];
+      return saved.filter(function (line) {
+        return line && typeof line.name === "string" && findProduct(line.name) &&
+          typeof line.size === "string" && Number.isInteger(line.qty) && line.qty > 0;
+      }).map(function (line) {
+        return { name: line.name, size: line.size, qty: Math.min(line.qty, MAX_QTY) };
+      });
+    }
+
+    function save() {
+      try { window.localStorage.setItem(CART_KEY, JSON.stringify(lines)); }
+      catch (e) { /* storage blocked: the cart still works until the page closes */ }
+    }
+
+    function count() {
+      return lines.reduce(function (sum, line) { return sum + line.qty; }, 0);
+    }
+
+    function allPriced() {
+      return lines.length > 0 && lines.every(function (line) { return hasPrice(findProduct(line.name)); });
+    }
+
+    function subtotal() {
+      return lines.reduce(function (sum, line) { return sum + findProduct(line.name).price * line.qty; }, 0);
+    }
+
+    function describe(line) {
+      return line.name + (line.size ? " (size " + line.size + ")" : "");
+    }
+
+    function announce(message) {
+      if (!ui || !ui.announce) return;
+      ui.announce.textContent = "";
+      // A tiny delay makes screen readers read repeated messages again
+      setTimeout(function () { ui.announce.textContent = message; }, 50);
+    }
+
+    function itemsLabel(n) { return n + (n === 1 ? " item" : " items"); }
+
+    function add(name, size) {
+      const existing = lines.filter(function (l) { return l.name === name && l.size === size; })[0];
+      if (existing) existing.qty = Math.min(existing.qty + 1, MAX_QTY);
+      else lines.push({ name: name, size: size, qty: 1 });
+      save();
+      render();
+      announce("Added " + describe({ name: name, size: size }) + " to the cart. " + itemsLabel(count()) + " in the cart.");
+    }
+
+    function setQty(index, qty) {
+      const line = lines[index];
+      if (!line) return;
+      if (qty < 1) return remove(index);
+      line.qty = Math.min(qty, MAX_QTY);
+      save();
+      render();
+      announce(describe(line) + ": quantity " + line.qty + ".");
+    }
+
+    function remove(index) {
+      const line = lines.splice(index, 1)[0];
+      save();
+      render();
+      if (line) announce("Removed " + describe(line) + ". " + itemsLabel(count()) + " in the cart.");
+      // Keep keyboard focus inside the panel after a row disappears
+      if (ui && ui.dialog.open) {
+        const next = ui.list.querySelector(".cart__line:nth-child(" + (index + 1) + ") .cart__qty-btn") ||
+                     ui.list.querySelector(".cart__line:last-child .cart__qty-btn") || ui.close;
+        next.focus();
+      }
+    }
+
+    // The order message sent to Peller on Instagram
+    function orderMessage() {
+      const priced = allPriced();
+      const rows = lines.map(function (line) {
+        const product = findProduct(line.name);
+        return "- " + describe(line) + " × " + line.qty +
+          (priced ? " — " + formatPrice(product.price * line.qty) : "");
+      });
+      return "Hi Peller, I'd like to order:\n" + rows.join("\n") +
+        (priced ? "\nSubtotal: " + formatPrice(subtotal()) : "") +
+        "\nCould you confirm availability and how to pay? Thanks!";
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; });
+      }
+      try {
+        ui.message.hidden = false;
+        ui.message.select();
+        return Promise.resolve(document.execCommand("copy"));
+      } catch (e) {
+        return Promise.resolve(false);
+      }
+    }
+
+    function checkout() {
+      if (!lines.length) return;
+      const message = orderMessage();
+      ui.message.value = message;
+      ui.message.hidden = false;
+      ui.message.rows = Math.min(lines.length + 4, 10);
+
+      // Open Instagram straight away (inside the click, so it isn't blocked)
+      const handle = SITE.instagramHandle ? "@" + SITE.instagramHandle : "Peller";
+      if (SITE.instagramUrl) window.open(SITE.instagramUrl, "_blank", "noopener");
+
+      copyText(message).then(function (copied) {
+        ui.status.textContent = copied
+          ? "Order copied. Paste it into a message to " + handle + " on Instagram."
+          : "Copy the order below and send it to " + handle + " on Instagram.";
+        if (!copied) ui.message.select();
+      });
+    }
+
+    function render() {
+      if (!ui) return;
+      const n = count();
+
+      // Top bar button
+      ui.count.textContent = "(" + n + ")";
+      ui.open.setAttribute("aria-label", "Cart, " + itemsLabel(n));
+
+      // Lines
+      ui.list.textContent = "";
+      lines.forEach(function (line, index) {
+        const product = findProduct(line.name);
+        const row = el("li", "cart__line");
+
+        const thumb = el("span", "cart__thumb");
+        thumb.appendChild(el("img", "", { src: product.image, alt: "", decoding: "async" }));
+
+        const info = el("div", "cart__info");
+        const name = el("p", "cart__name");
+        name.textContent = product.name;
+        info.appendChild(name);
+        if (line.size) {
+          const size = el("p", "cart__meta");
+          size.textContent = "Size " + line.size;
+          info.appendChild(size);
+        }
+        if (hasPrice(product)) {
+          const price = el("p", "cart__meta");
+          price.textContent = formatPrice(product.price) + " each";
+          info.appendChild(price);
+        }
+
+        // Quantity: − n +
+        const qty = el("div", "cart__qty", { role: "group", "aria-label": "Quantity for " + describe(line) });
+        const minus = el("button", "cart__qty-btn", { type: "button", "aria-label": "Decrease quantity of " + describe(line) });
+        minus.textContent = "−";
+        const value = el("span", "cart__qty-value");
+        value.textContent = line.qty;
+        const plus = el("button", "cart__qty-btn", { type: "button", "aria-label": "Increase quantity of " + describe(line) });
+        plus.textContent = "+";
+        if (line.qty >= MAX_QTY) plus.disabled = true;
+        minus.addEventListener("click", function () { setQty(index, line.qty - 1); keepFocus(index, 0); });
+        plus.addEventListener("click", function () { setQty(index, line.qty + 1); keepFocus(index, 1); });
+        qty.append(minus, value, plus);
+
+        const removeBtn = el("button", "cart__remove", { type: "button" });
+        removeBtn.textContent = "Remove";
+        const removeNote = el("span", "sr-only");
+        removeNote.textContent = " " + describe(line);
+        removeBtn.appendChild(removeNote);
+        removeBtn.addEventListener("click", function () { remove(index); });
+
+        info.append(qty, removeBtn);
+        row.append(thumb, info);
+
+        if (hasPrice(product)) {
+          const lineTotal = el("p", "cart__line-total");
+          lineTotal.textContent = formatPrice(product.price * line.qty);
+          row.appendChild(lineTotal);
+        }
+        ui.list.appendChild(row);
+      });
+
+      // Empty state, totals and checkout
+      const empty = lines.length === 0;
+      ui.empty.hidden = !empty;
+      ui.foot.hidden = empty;
+      const priced = allPriced();
+      ui.totalRow.hidden = !priced;
+      ui.total.textContent = priced ? formatPrice(subtotal()) : "";
+      const handle = SITE.instagramHandle ? "@" + SITE.instagramHandle : "Peller";
+      ui.note.textContent = (priced ? "" : "Prices are confirmed by Peller when you send your order. ") +
+        "Peller takes orders on Instagram: this copies your order and opens " + handle + ".";
+      ui.status.textContent = "";
+      ui.message.hidden = true;
+    }
+
+    // After − or + rebuilds the list, put focus back on the same button
+    function keepFocus(index, which) {
+      const row = ui.list.children[index];
+      const target = row ? row.querySelectorAll(".cart__qty-btn")[which] : null;
+      if (target && !target.disabled) target.focus();
+      else if (row) row.querySelector(".cart__qty-btn").focus();
+    }
+
+    function openPanel() {
+      render();
+      if (typeof ui.dialog.showModal === "function") ui.dialog.showModal();
+      else ui.dialog.setAttribute("open", "");
+    }
+
+    function closePanel() {
+      if (typeof ui.dialog.close === "function") ui.dialog.close();
+      else ui.dialog.removeAttribute("open");
+    }
+
+    function start() {
+      const dialog = document.querySelector("[data-cart]");
+      const open = document.querySelector("[data-cart-open]");
+      if (!dialog || !open) return;
+      ui = {
+        dialog: dialog,
+        open: open,
+        count: open.querySelector("[data-cart-count]"),
+        close: dialog.querySelector("[data-cart-close]"),
+        list: dialog.querySelector("[data-cart-list]"),
+        empty: dialog.querySelector("[data-cart-empty]"),
+        foot: dialog.querySelector("[data-cart-foot]"),
+        totalRow: dialog.querySelector("[data-cart-total-row]"),
+        total: dialog.querySelector("[data-cart-total]"),
+        note: dialog.querySelector("[data-cart-note]"),
+        checkout: dialog.querySelector("[data-cart-checkout]"),
+        status: dialog.querySelector("[data-cart-status]"),
+        message: dialog.querySelector("[data-cart-message]"),
+        announce: document.querySelector("[data-cart-announce]")
+      };
+      lines = load();
+
+      open.addEventListener("click", openPanel);
+      ui.close.addEventListener("click", closePanel);
+      ui.checkout.addEventListener("click", checkout);
+      // Clicking the dimmed area outside the panel closes it
+      dialog.addEventListener("click", function (event) {
+        if (event.target === dialog) closePanel();
+      });
+      // Another tab changed the cart: show the same thing here
+      window.addEventListener("storage", function (event) {
+        if (event.key === CART_KEY) { lines = load(); render(); }
+      });
+      render();
+    }
+
+    return { start: start, add: add };
+  })();
 })();
