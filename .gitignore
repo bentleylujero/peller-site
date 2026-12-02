@@ -1,9 +1,9 @@
 # macOS
 .DS_Store
 
-# Claude Code local config and build prompt (not part of the site)
+# Claude Code local preview settings (not part of the site).
+# The build prompt, CLAUDE_CODE_PROMPT.md, is kept in the repo as an AI doc.
 .claude/
-CLAUDE_CODE_PROMPT.md
 
 # Secrets, just in case
 .env
