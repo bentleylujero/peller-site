@@ -15,6 +15,7 @@
    12. Reduced motion
    13. Cart panel
    14. Splash (the first screen: floating logo in a blue box)
+   15. Custom fit panel (measurements form; shares the cart panel's look)
    ========================================================================== */
 
 
@@ -619,6 +620,22 @@ a.label:hover { color: var(--paper); }
   margin-top: 24px;
 }
 .product__actions .product__cta { margin-top: 0; min-width: 180px; }
+/* "Custom fit": an outlined button next to Add to cart (opens section 15) */
+.product__custom {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  padding: 0 24px;
+  border: 1px solid var(--ink);
+  color: var(--ink);
+  font: 500 12px/1 var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.product__custom:hover { background: var(--ink); color: var(--white); }
+/* With the cart off, "Custom fit" is the only button, in the main blue style */
+.product__actions .product__order { min-width: 180px; }
 .product__contact {
   display: inline-flex;
   align-items: center;
@@ -1087,3 +1104,201 @@ a.label:hover { color: var(--paper); }
 /* Leaving: the box fades out and the button stops catching clicks */
 .splash.is-leaving .splash__layer { opacity: 0; visibility: hidden; }
 .splash.is-leaving .splash__enter { visibility: hidden; }
+
+
+/* 15. CUSTOM FIT PANEL ==================================================== */
+/* The <dialog> also has the class "cart", so it slides in from the right
+   and has the cart's head, thumbnail, note and blue button. These are the
+   extra pieces: the measurement form and the confirmation after submitting. */
+
+.fit__body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 24px 32px;
+}
+
+/* The jacket being ordered */
+.fit__item {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid #E4E4E4;
+}
+
+.fit__form[hidden],
+.fit__done[hidden],
+.fit__saved[hidden],
+.fit__instagram[hidden] { display: none; }
+
+.fit__intro {
+  margin-top: 20px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--body-light);
+}
+
+.fit__group {
+  min-width: 0;
+  margin: 28px 0 0;
+  padding: 0;
+  border: 0;
+}
+.fit__legend {
+  padding: 0;
+  margin-bottom: 10px;
+  font: 500 12px/1 var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted-light);
+}
+
+.fit__field { margin-top: 18px; }
+.fit__group > .fit__field:first-of-type { margin-top: 0; }
+.fit__label {
+  display: block;
+  font: 500 14px/1.3 var(--font-body);
+}
+.fit__optional { font-weight: 400; color: var(--muted-light); }
+.fit__help {
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted-light);
+}
+
+/* Text boxes: square, black outline, 16px text so phones don't zoom in */
+.fit__text {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin-top: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--ink);
+  border-radius: 0;
+  background: var(--white);
+  color: var(--ink);
+  font: 16px/1.4 var(--font-body);
+}
+textarea.fit__text {
+  height: auto;
+  padding: 10px 12px;
+  resize: vertical;
+}
+.fit__text:focus-visible { outline-offset: 2px; }
+
+/* A measurement box with its unit ("in" or "cm") inside on the right */
+.fit__measure {
+  position: relative;
+  max-width: 180px;
+}
+.fit__measure .fit__text { padding-right: 44px; }
+.fit__unit {
+  position: absolute;
+  right: 12px;
+  bottom: 0;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  color: var(--muted-light);
+  pointer-events: none;
+}
+
+/* Problems: red outline and a message under the box */
+.fit__field.is-invalid .fit__text {
+  border-color: #B3261E;
+  box-shadow: inset 0 0 0 1px #B3261E;
+}
+.fit__field-error,
+.fit__error {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #B3261E;
+}
+.fit__field-error:empty,
+.fit__error:empty { display: none; }
+.fit__error { margin-top: 12px; font-size: 14px; }
+
+/* "Filled in from the measurements saved on this device. Clear them" */
+.fit__saved {
+  margin-bottom: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted-light);
+}
+.fit__link {
+  min-height: 44px;
+  font: 500 12px/1 var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  color: var(--ink);
+}
+.fit__saved .fit__link { min-height: 0; padding: 4px 0; }
+.fit__link:hover { color: var(--accent); }
+
+/* "Remember my measurements" checkbox */
+.fit__check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 28px;
+  font-size: 14px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.fit__check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+.fit__note { margin-top: 20px; }
+
+/* After submitting: order number, the message, Instagram + copy */
+.fit__done { padding-top: 24px; }
+.fit__done-title {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: 32px;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+.fit__done-title:focus { outline: none; }
+.fit__done-text {
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--body-light);
+}
+.fit__done-text:empty { display: none; }
+.fit__done .cart__message { margin-top: 16px; }
+.fit__done-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+.fit__done-actions > * { flex: 1 1 160px; margin-top: 0; }
+.fit__instagram {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.fit__secondary {
+  height: 52px;
+  border: 1px solid var(--ink);
+  font: 500 12px/1 var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  text-align: center;
+}
+.fit__secondary:hover { background: var(--ink); color: var(--white); }
+.fit__edit { margin-top: 12px; }

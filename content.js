@@ -16,7 +16,7 @@
      Copy one of the { name, image, alt, description } blocks inside
      "products", paste it after the last one (keep the comma between blocks),
      and change the four values. The page adds the new row automatically,
-     with its own size buttons and Add to cart button.
+     with its own Custom fit button.
 
    HOW TO CHANGE A PHOTO EFFECT
      Change the "effect" word to one of:
@@ -70,8 +70,54 @@ window.SITE = {
      for the class demo: replace them with Peller's real prices. Delete a
      product's price to show "Prices are confirmed by Peller" instead. */
   shop: {
-    sizes: ["S", "M", "L", "XL"],
-    currency: "$"
+    /* Peller only sells custom-fit jackets, so there are no standard sizes
+       and no cart: each jacket's one button is "Custom fit" (below).
+       To bring back standard sizes and the cart, set  cart: true  and
+       sizes: ["S", "M", "L", "XL"]  */
+    cart: false,
+    sizes: [],
+    currency: "$",
+
+    /* WHERE ORDERS GO
+       ordersUrl: the web-app link of Peller's Google Sheet order script
+                  (order-sheet/Code.gs; README "Connect the order sheet"
+                  has the steps). With it set, "Submit order" sends the
+                  order straight to the sheet and admin.html lists it.
+                  Left empty (""), the site runs in DEMO MODE: orders go
+                  to Peller on Instagram as before, and a copy is kept in
+                  the shopper's own browser, so admin.html can only show
+                  orders placed in that same browser. */
+    ordersUrl: "",
+
+    /* CUSTOM FIT (made to your measurements)
+         Every jacket gets a "Custom fit" button. It opens a panel where the
+         shopper types in their body measurements for that jacket, picks a
+         fit, adds their name and submits the order. Like the cart, the
+         order is copied as a message and sent to Peller on Instagram.
+           customFit:    false hides the button on every jacket. A single
+                         product can hide it with  customFit: false
+           measurements: the boxes in the form, in this order.
+             key       a short id, no spaces (never shown)
+             label     the name shown on the form and in the order
+             help      how to take the measurement
+             min, max  the sensible range, in INCHES (the form converts
+                       it when the shopper switches to cm)
+             optional  true = the shopper may leave it empty
+         A product can ask for different measurements with its own
+         measurements: [ ... ] list, written the same way. */
+    customFit: true,
+    measurements: [
+      { key: "chest", label: "Chest", min: 28, max: 64,
+        help: "Around the fullest part of your chest, under your arms." },
+      { key: "shoulders", label: "Shoulders", min: 13, max: 26,
+        help: "Across your back, from one shoulder point to the other." },
+      { key: "sleeve", label: "Sleeve", min: 18, max: 32,
+        help: "From your shoulder point down to your wrist bone, arm relaxed." },
+      { key: "length", label: "Back length", min: 18, max: 36,
+        help: "From the bone at the base of your neck down to where the jacket should end." },
+      { key: "waist", label: "Waist", min: 22, max: 56, optional: true,
+        help: "Around your natural waist, just above your hip bones." }
+    ]
   },
 
   /* One row per jacket, in this order. Add as many as you like. */
@@ -137,6 +183,6 @@ window.SITE = {
     collageReveal: true,     // mosaic tiles fade in one after another
     crtRoll: true,           // scan lines on "crt" photos drift downward
     footerLogo: true,        // footer wordmark slides in from the left
-    cartPanel: true          // the cart slides in from the right
+    cartPanel: true          // the cart and custom-fit panels slide in from the right
   }
 };

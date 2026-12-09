@@ -14,6 +14,7 @@
    7. Collage
    8. Scroll effects (parallax and reveals)
    9. Cart (add to cart, the cart panel, the order request)
+  10. Custom fit (order a jacket made to your measurements)
    ========================================================================== */
 
 (function () {
@@ -126,6 +127,7 @@
     buildCollage();
     startScrollEffects();
     cart.start();
+    customFit.start();
   });
 
 
@@ -378,7 +380,24 @@
       note.textContent = ": " + product.name + " (opens Instagram in a new tab)";
       contact.appendChild(note);
 
-      actions.append(add, contact);
+      // Add to cart only when the cart is on (content.js: shop.cart)
+      if (cartOn()) actions.appendChild(add);
+
+      // Custom fit: order this jacket made to the shopper's measurements.
+      // With the cart off it is the only way to order, so it gets the main
+      // blue button style.
+      if (measurementsFor(product).length) {
+        const custom = el("button", cartOn() ? "product__custom" : "product__cta product__order",
+          { type: "button", "aria-haspopup": "dialog" });
+        custom.textContent = "Custom fit";
+        const customNote = el("span", "sr-only");
+        customNote.textContent = ": order the " + product.name + " made to your measurements";
+        custom.appendChild(customNote);
+        custom.addEventListener("click", function () { customFit.open(product); });
+        actions.appendChild(custom);
+      }
+
+      actions.appendChild(contact);
       const hint = el("p", "product__hint", { role: "status" });
       text.append(actions, hint);
 
@@ -539,6 +558,11 @@
   const MAX_QTY = 10;
   const shop = SITE.shop || {};
 
+  // shop.cart: false turns off Add to cart, the top-bar Cart and the panel
+  function cartOn() {
+    return shop.cart !== false;
+  }
+
   function hasPrice(product) {
     return product && typeof product.price === "number" && isFinite(product.price);
   }
@@ -558,6 +582,37 @@
 
   function findProduct(name) {
     return (SITE.products || []).filter(function (p) { return p.name === name; })[0] || null;
+  }
+
+  // The measurement boxes for a product's custom-fit form (section 10).
+  // An empty list means the product has no Custom fit button.
+  function measurementsFor(product) {
+    if (!product || shop.customFit === false || product.customFit === false) return [];
+    const list = product.measurements || shop.measurements || [];
+    if (!Array.isArray(list)) return [];
+    return list.filter(function (m) { return m && m.key && m.label; });
+  }
+
+  // Copy text to the clipboard. If the browser refuses, select the text in
+  // "field" (a <textarea> showing the same text) and try the older copy
+  // command. Resolves to true when the text was copied.
+  function copyToClipboard(text, field) {
+    function selectAndCopy() {
+      try {
+        field.hidden = false;
+        field.select();
+        return document.execCommand("copy");
+      } catch (e) {
+        return false;
+      }
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).then(
+        function () { return true; },
+        function () { return selectAndCopy(); }
+      );
+    }
+    return Promise.resolve(selectAndCopy());
   }
 
   const cart = (function () {
@@ -654,16 +709,7 @@
     }
 
     function copyText(text) {
-      if (navigator.clipboard && window.isSecureContext) {
-        return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; });
-      }
-      try {
-        ui.message.hidden = false;
-        ui.message.select();
-        return Promise.resolve(document.execCommand("copy"));
-      } catch (e) {
-        return Promise.resolve(false);
-      }
+      return copyToClipboard(text, ui.message);
     }
 
     function checkout() {
@@ -785,6 +831,13 @@
       const dialog = document.querySelector("[data-cart]");
       const open = document.querySelector("[data-cart-open]");
       if (!dialog || !open) return;
+
+      // Cart switched off: take the top-bar button and the panel off the page
+      if (!cartOn()) {
+        open.closest("li").remove();
+        dialog.remove();
+        return;
+      }
       ui = {
         dialog: dialog,
         open: open,
@@ -818,5 +871,526 @@
     }
 
     return { start: start, add: add };
+  })();
+
+
+  /* 10. CUSTOM FIT ==========================================================
+     A jacket's "Custom fit" button opens a second panel (it looks like the
+     cart). The shopper types in their body measurements for that jacket,
+     picks a fit and adds their name, then submits the order. Like the cart,
+     the order goes to Peller on Instagram: it is written as a message with
+     an order number, copied, and Instagram opens.
+
+     The measurement boxes come from content.js (SITE.shop.measurements, or
+     the product's own list). Their ranges are in inches; switching to cm
+     converts both the ranges and anything already typed. With "Remember my
+     measurements" ticked, the measurements and fit are saved in the browser
+     (localStorage) and filled in next time. Nothing else is saved. */
+
+  const FIT_KEY = "peller-measurements";
+  const CM_PER_INCH = 2.54;
+  const UNIT_WORDS = { in: "inches", cm: "centimetres" };
+  const ORDER_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";   // no 0/O or 1/I/L to mix up
+  const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  // The Google Sheet order script's link (content.js: shop.ordersUrl).
+  // Empty = demo mode: orders go by Instagram and a copy is kept in this
+  // browser under DEMO_ORDERS_KEY, which admin.html reads.
+  const ORDERS_URL = String(shop.ordersUrl || "").trim();
+  const DEMO_ORDERS_KEY = "peller-orders";
+
+  const customFit = (function () {
+    let ui = null;
+    let product = null;       // the jacket being ordered
+    let unit = "in";
+    let values = {};          // measurement key -> text as typed (in the current unit)
+    let inputs = {};          // measurement key -> its <input>
+    let checkedSaved = false; // saved measurements are looked for once, on first open
+    let submitted = false;    // an order was just submitted: start fresh next time
+    let sending = false;      // waiting for the order sheet to answer
+
+    // "40", "40.5" or "40,5" -> a number. Anything else -> NaN.
+    function parse(text) {
+      const clean = String(text == null ? "" : text).trim().replace(",", ".");
+      return /^\d*\.?\d+$/.test(clean) ? parseFloat(clean) : NaN;
+    }
+
+    // One decimal place at most: 101.60 -> "101.6", 40.0 -> "40"
+    function tidy(n) {
+      return String(Math.round(n * 10) / 10);
+    }
+
+    // A measurement's allowed range in the current unit
+    function rangeOf(m) {
+      const scale = unit === "cm" ? CM_PER_INCH : 1;
+      return {
+        min: typeof m.min === "number" ? Math.floor(m.min * scale) : null,
+        max: typeof m.max === "number" ? Math.ceil(m.max * scale) : null
+      };
+    }
+
+    /* Saved measurements ------------------------------------------------- */
+
+    function loadSaved() {
+      try {
+        const saved = JSON.parse(window.localStorage.getItem(FIT_KEY) || "null");
+        if (saved && typeof saved === "object" && saved.values && typeof saved.values === "object") {
+          return saved;
+        }
+      } catch (e) { /* unreadable or blocked: nothing saved */ }
+      return null;
+    }
+
+    function save() {
+      // Keep any saved measurements this jacket doesn't ask for (another
+      // jacket might), converted to the current unit
+      const saved = loadSaved();
+      const keep = saved ? saved.values : {};
+      const factor = !saved || (saved.unit === "cm") === (unit === "cm") ? 1
+        : unit === "cm" ? CM_PER_INCH : 1 / CM_PER_INCH;
+      const all = {};
+      Object.keys(keep).forEach(function (key) {
+        const n = parse(keep[key]);
+        if (!isNaN(n)) all[key] = tidy(n * factor);
+      });
+      Object.keys(values).forEach(function (key) {
+        const n = parse(values[key]);
+        if (!isNaN(n)) all[key] = tidy(n);
+        else delete all[key];
+      });
+      try {
+        window.localStorage.setItem(FIT_KEY, JSON.stringify({ unit: unit, values: all, fit: fitStyle() }));
+      } catch (e) { /* storage blocked: nothing is remembered */ }
+    }
+
+    function forget() {
+      try { window.localStorage.removeItem(FIT_KEY); } catch (e) { /* nothing to remove */ }
+    }
+
+    // First time the panel opens: fill in what was saved last time
+    function restoreSaved() {
+      checkedSaved = true;
+      const saved = loadSaved();
+      if (!saved) return;
+      unit = saved.unit === "cm" ? "cm" : "in";
+      values = {};
+      Object.keys(saved.values).forEach(function (key) {
+        if (!isNaN(parse(saved.values[key]))) values[key] = String(saved.values[key]);
+      });
+      ui.units.forEach(function (radio) { radio.checked = radio.value === unit; });
+      ui.styles.forEach(function (radio) { if (radio.value === saved.fit) radio.checked = true; });
+      ui.remember.checked = true;
+      ui.saved.hidden = false;
+    }
+
+    /* The form ----------------------------------------------------------- */
+
+    function fitStyle() {
+      const chosen = ui.styles.filter(function (radio) { return radio.checked; })[0];
+      return chosen ? chosen.value : "Regular";
+    }
+
+    // The jacket at the top of the panel
+    function fillItem() {
+      ui.item.textContent = "";
+      const thumb = el("span", "cart__thumb");
+      thumb.appendChild(el("img", "", { src: product.image, alt: "", decoding: "async" }));
+      const info = el("div");
+      const name = el("p", "cart__name");
+      name.textContent = product.name;
+      const meta = el("p", "cart__meta");
+      meta.textContent = (hasPrice(product) ? formatPrice(product.price) + " · " : "") + "Made to your measurements";
+      info.append(name, meta);
+      ui.item.append(thumb, info);
+    }
+
+    // One labelled box per measurement, built from content.js
+    function buildFields() {
+      ui.fields.textContent = "";
+      inputs = {};
+      measurementsFor(product).forEach(function (m) {
+        const id = "fit-m-" + m.key;
+        const field = el("div", "fit__field");
+
+        const label = el("label", "fit__label", { for: id });
+        label.textContent = m.label;
+        const unitNote = el("span", "sr-only", { "data-fit-unit-word": "" });
+        label.appendChild(unitNote);
+        if (m.optional) {
+          const optional = el("span", "fit__optional");
+          optional.textContent = " (optional)";
+          label.appendChild(optional);
+        }
+
+        const describedBy = [];
+        let help = null;
+        if (m.help) {
+          help = el("p", "fit__help", { id: id + "-help" });
+          help.textContent = m.help;
+          describedBy.push(help.id);
+        }
+        describedBy.push(id + "-error");
+
+        const box = el("div", "fit__measure");
+        const input = el("input", "fit__text", {
+          id: id,
+          type: "text",
+          inputmode: "decimal",
+          autocomplete: "off",
+          "aria-describedby": describedBy.join(" ")
+        });
+        if (!m.optional) input.required = true;
+        input.value = values[m.key] || "";
+        const suffix = el("span", "fit__unit", { "aria-hidden": "true", "data-fit-unit-suffix": "" });
+        box.append(input, suffix);
+
+        const error = el("p", "fit__field-error", { id: id + "-error" });
+
+        input.addEventListener("input", function () {
+          values[m.key] = input.value;
+          showError(input, "");
+        });
+
+        field.append(label);
+        if (help) field.append(help);
+        field.append(box, error);
+        ui.fields.appendChild(field);
+        inputs[m.key] = input;
+      });
+      showUnit();
+    }
+
+    // Write the unit next to every box ("in" on screen, "inches" for screen readers)
+    function showUnit() {
+      ui.fields.querySelectorAll("[data-fit-unit-suffix]").forEach(function (node) { node.textContent = unit; });
+      ui.fields.querySelectorAll("[data-fit-unit-word]").forEach(function (node) { node.textContent = ", in " + UNIT_WORDS[unit]; });
+    }
+
+    // Switch inches <-> cm, converting what's already typed
+    function setUnit(next) {
+      if (next === unit) return;
+      const factor = next === "cm" ? CM_PER_INCH : 1 / CM_PER_INCH;
+      Object.keys(values).forEach(function (key) {
+        const n = parse(values[key]);
+        if (!isNaN(n)) values[key] = tidy(n * factor);
+      });
+      unit = next;
+      Object.keys(inputs).forEach(function (key) { inputs[key].value = values[key] || ""; });
+      showUnit();
+      // Range messages name the unit, so check again any box showing one
+      measurementsFor(product).forEach(function (m) {
+        const input = inputs[m.key];
+        if (input && input.getAttribute("aria-invalid") === "true") showError(input, problemWith(m, input.value));
+      });
+    }
+
+    function showError(input, message) {
+      const error = document.getElementById(input.id + "-error");
+      if (error) error.textContent = message;
+      if (message) input.setAttribute("aria-invalid", "true");
+      else input.removeAttribute("aria-invalid");
+      input.closest(".fit__field").classList.toggle("is-invalid", !!message);
+      if (!message && !ui.form.querySelector("[aria-invalid='true']")) ui.error.textContent = "";
+    }
+
+    // What's wrong with one measurement ("" if nothing)
+    function problemWith(m, text) {
+      const clean = String(text).trim();
+      if (!clean) return m.optional ? "" : "Enter a measurement for " + m.label.toLowerCase() + ".";
+      const n = parse(clean);
+      if (isNaN(n) || n <= 0) return "Enter a number, like " + (unit === "cm" ? "102 or 101.5" : "40 or 40.5") + ".";
+      const range = rangeOf(m);
+      if ((range.min !== null && n < range.min) || (range.max !== null && n > range.max)) {
+        return m.label + " should be between " + range.min + " and " + range.max + " " + unit +
+          ". Check the units above.";
+      }
+      return "";
+    }
+
+    // Check every box; returns the boxes with problems, top to bottom
+    function check() {
+      const bad = [];
+      measurementsFor(product).forEach(function (m) {
+        const input = inputs[m.key];
+        const message = problemWith(m, input.value);
+        showError(input, message);
+        if (message) bad.push(input);
+      });
+
+      const nameMessage = ui.name.value.trim() ? "" : "Enter your name.";
+      showError(ui.name, nameMessage);
+      if (nameMessage) bad.push(ui.name);
+
+      const email = ui.email.value.trim();
+      const emailMessage = !email
+        ? (ORDERS_URL ? "Enter your email, so Peller can reply." : "")
+        : !EMAIL_PATTERN.test(email) ? "Check your email address, like name@example.com." : "";
+      showError(ui.email, emailMessage);
+      if (emailMessage) bad.push(ui.email);
+
+      return bad;
+    }
+
+    /* The order ---------------------------------------------------------- */
+
+    function orderNumber() {
+      const picks = new Uint32Array(5);
+      if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(picks);
+      else for (let i = 0; i < picks.length; i++) picks[i] = Math.floor(Math.random() * 1e9);
+      let code = "";
+      picks.forEach(function (n) { code += ORDER_CHARS[n % ORDER_CHARS.length]; });
+      return "PLR-" + code;
+    }
+
+    // The message sent to Peller on Instagram
+    function orderMessage(number) {
+      const notes = ui.notes.value.trim().replace(/\s*\n\s*/g, " ");
+      const email = ui.email.value.trim();
+      const lines = [
+        "Hi Peller, I'd like to order the " + product.name + " made to my measurements.",
+        "Order number: " + number,
+        ""
+      ];
+      if (hasPrice(product)) lines.push("Price shown: " + formatPrice(product.price));
+      lines.push("Fit: " + fitStyle());
+      lines.push("Measurements (" + UNIT_WORDS[unit] + "):");
+      measurementsFor(product).forEach(function (m) {
+        const n = parse(inputs[m.key].value);
+        if (!isNaN(n)) lines.push("- " + m.label + ": " + tidy(n) + " " + unit);
+      });
+      if (notes) lines.push("Notes: " + notes);
+      lines.push("", "Name: " + ui.name.value.trim());
+      if (email) lines.push("Email: " + email);
+      lines.push("", "Could you confirm the final price, timing and how to pay? Thanks!");
+      return lines.join("\n");
+    }
+
+    function handle() {
+      return SITE.instagramHandle ? "@" + SITE.instagramHandle : "Peller";
+    }
+
+    // The order as data, for the order sheet (or the demo list) and admin.html
+    function orderData(number) {
+      return {
+        number: number,
+        placedAt: new Date().toISOString(),
+        status: "New",
+        jacket: product.name,
+        price: hasPrice(product) ? product.price : null,
+        fit: fitStyle(),
+        unit: unit,
+        measurements: measurementsFor(product).map(function (m) {
+          const n = parse(inputs[m.key].value);
+          return isNaN(n) ? null : { label: m.label, value: tidy(n) };
+        }).filter(Boolean),
+        notes: ui.notes.value.trim(),
+        name: ui.name.value.trim(),
+        email: ui.email.value.trim()
+      };
+    }
+
+    // Send the order to the Google Sheet script. A plain-text body keeps it
+    // a "simple" request, so the browser doesn't need a CORS pre-check.
+    function sendOrder(order) {
+      return fetch(ORDERS_URL, { method: "POST", body: JSON.stringify({ action: "add", order: order }) })
+        .then(function (response) { return response.json(); })
+        .then(function (reply) {
+          if (!reply || !reply.ok) throw new Error((reply && reply.error) || "Order not saved");
+        });
+    }
+
+    // Demo mode: keep a copy in this browser so admin.html can show it
+    function keepDemoOrder(order) {
+      try {
+        const list = JSON.parse(window.localStorage.getItem(DEMO_ORDERS_KEY) || "[]");
+        const orders = Array.isArray(list) ? list : [];
+        orders.push(order);
+        window.localStorage.setItem(DEMO_ORDERS_KEY, JSON.stringify(orders.slice(-200)));
+      } catch (e) { /* storage blocked: the order still goes by Instagram */ }
+    }
+
+    function showDone(number, message) {
+      submitted = true;
+      ui.form.hidden = true;
+      ui.done.hidden = false;
+      ui.doneTitle.textContent = "Order " + number;
+      ui.message.value = message;
+      ui.status.textContent = "";
+      ui.body.scrollTop = 0;
+      ui.doneTitle.focus();
+    }
+
+    function submit(event) {
+      event.preventDefault();
+      if (sending) return;
+      const bad = check();
+      if (bad.length) {
+        ui.error.textContent = bad.length === 1
+          ? "Check the highlighted box above."
+          : "Check the " + bad.length + " highlighted boxes above.";
+        bad[0].focus();
+        return;
+      }
+      ui.error.textContent = "";
+
+      if (ui.remember.checked) save();
+      else forget();
+
+      const order = orderData(orderNumber());
+      const message = orderMessage(order.number);
+
+      // Order sheet connected: send it there and wait for the answer
+      if (ORDERS_URL) {
+        sending = true;
+        ui.submit.disabled = true;
+        ui.submit.textContent = "Sending…";
+        sendOrder(order).then(function () {
+          showDone(order.number, message);
+          ui.status.textContent = "Peller has your order. They will contact you at " + order.email +
+            " to confirm the price, timing and payment. Keep your order number.";
+        }, function () {
+          ui.error.textContent = "Your order didn't go through. Check your connection and try again.";
+        }).then(function () {
+          sending = false;
+          ui.submit.disabled = false;
+          ui.submit.textContent = "Submit order";
+        });
+        return;
+      }
+
+      // Demo mode: keep a copy for admin.html, then send it by Instagram.
+      // Copy first, while this page still has focus, then open Instagram
+      // (inside the click, so the new tab isn't blocked)
+      keepDemoOrder(order);
+      showDone(order.number, message);
+      const copying = copyToClipboard(message, ui.message);
+      if (SITE.instagramUrl) window.open(SITE.instagramUrl, "_blank", "noopener");
+      copying.then(showCopyResult);
+    }
+
+    function showCopyResult(copied) {
+      if (ORDERS_URL) {
+        ui.status.textContent = copied ? "Order details copied." : "Copy your order details from the box below.";
+        if (!copied) ui.message.select();
+        return;
+      }
+      ui.status.textContent = copied
+        ? "Your order is copied. To send it, paste it into a message to " + handle() + " on Instagram."
+        : "To send your order, copy the message below and paste it into a message to " + handle() + " on Instagram.";
+      if (!copied) ui.message.select();
+    }
+
+    // Back from the confirmation to the form, everything still filled in
+    function showForm() {
+      ui.done.hidden = true;
+      ui.form.hidden = false;
+      ui.error.textContent = "";
+    }
+
+    /* Opening and closing ------------------------------------------------ */
+
+    function open(next) {
+      if (!ui || !next) return;
+      if (!checkedSaved) restoreSaved();
+
+      // After a submitted order, start a new one: the measurements, fit and
+      // name stay (they belong to the shopper), the notes don't
+      if (submitted) {
+        submitted = false;
+        ui.notes.value = "";
+      }
+
+      product = next;
+      showForm();
+      fillItem();
+      buildFields();
+      [ui.name, ui.email].forEach(function (input) { showError(input, ""); });
+      ui.body.scrollTop = 0;
+
+      if (typeof ui.dialog.showModal === "function") ui.dialog.showModal();
+      else ui.dialog.setAttribute("open", "");
+    }
+
+    function close() {
+      if (typeof ui.dialog.close === "function") ui.dialog.close();
+      else ui.dialog.removeAttribute("open");
+    }
+
+    function start() {
+      const dialog = document.querySelector("[data-fit]");
+      if (!dialog) return;
+      ui = {
+        dialog: dialog,
+        body: dialog.querySelector(".fit__body"),
+        item: dialog.querySelector("[data-fit-item]"),
+        form: dialog.querySelector("[data-fit-form]"),
+        submit: dialog.querySelector("[data-fit-form] button[type='submit']"),
+        fields: dialog.querySelector("[data-fit-fields]"),
+        units: Array.from(dialog.querySelectorAll("[data-fit-unit]")),
+        styles: Array.from(dialog.querySelectorAll("[data-fit-style]")),
+        saved: dialog.querySelector("[data-fit-saved]"),
+        notes: dialog.querySelector("[data-fit-notes]"),
+        name: dialog.querySelector("[data-fit-name]"),
+        email: dialog.querySelector("[data-fit-email]"),
+        remember: dialog.querySelector("[data-fit-remember]"),
+        note: dialog.querySelector("[data-fit-note]"),
+        error: dialog.querySelector("[data-fit-error]"),
+        done: dialog.querySelector("[data-fit-done]"),
+        doneTitle: dialog.querySelector("[data-fit-done-title]"),
+        status: dialog.querySelector("[data-fit-status]"),
+        message: dialog.querySelector("[data-fit-message]"),
+        instagram: dialog.querySelector("[data-fit-instagram]")
+      };
+
+      if (ORDERS_URL) {
+        // Orders go straight to Peller, who needs an email to reply to
+        ui.note.textContent = "Submitting sends your order, with your measurements, to Peller. " +
+          "Peller confirms the final price by email.";
+        ui.email.required = true;
+        const optional = dialog.querySelector("label[for='fit-email'] .fit__optional");
+        if (optional) optional.remove();
+        ui.instagram.firstChild.textContent = "Message Peller";
+      } else {
+        ui.note.textContent = "Submitting copies your order, with your measurements and an order number, " +
+          "and opens " + handle() + " on Instagram so you can send it. Peller confirms the final price.";
+      }
+      if (SITE.instagramUrl) ui.instagram.href = SITE.instagramUrl;
+      else ui.instagram.hidden = true;
+
+      ui.units.forEach(function (radio) {
+        radio.addEventListener("change", function () { if (radio.checked) setUnit(radio.value); });
+      });
+      [ui.name, ui.email].forEach(function (input) {
+        input.addEventListener("input", function () { showError(input, ""); });
+      });
+      ui.form.addEventListener("submit", submit);
+
+      dialog.querySelector("[data-fit-forget]").addEventListener("click", function () {
+        forget();
+        values = {};
+        Object.keys(inputs).forEach(function (key) { inputs[key].value = ""; showError(inputs[key], ""); });
+        ui.remember.checked = false;
+        ui.saved.hidden = true;
+        const first = inputs[Object.keys(inputs)[0]];
+        if (first) first.focus();
+      });
+
+      dialog.querySelector("[data-fit-copy]").addEventListener("click", function () {
+        copyToClipboard(ui.message.value, ui.message).then(showCopyResult);
+      });
+      dialog.querySelector("[data-fit-edit]").addEventListener("click", function () {
+        submitted = false;
+        showForm();
+        const first = inputs[Object.keys(inputs)[0]];
+        if (first) first.focus();
+      });
+
+      dialog.querySelector("[data-fit-close]").addEventListener("click", close);
+      // Clicking the dimmed area outside the panel closes it
+      dialog.addEventListener("click", function (event) {
+        if (event.target === dialog) close();
+      });
+    }
+
+    return { start: start, open: open };
   })();
 })();

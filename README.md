@@ -13,8 +13,10 @@ IDSC 3102 Intermediate Programming, University of Minnesota, Fall 2026.
 ```
 index.html        the page structure
 style.css         all styling, photo effects and animations
-content.js        ALL editable text, photos, products, sizes, prices and settings
-script.js         builds the page from content.js; runs the accordion, the cart and motion
+content.js        ALL editable text, photos, products, sizes, prices, measurements and settings
+script.js         builds the page from content.js; runs the accordion, custom-fit orders, the (switched-off) cart and motion
+admin.html        the owner's orders page (with admin.js and admin.css)
+order-sheet/      Code.gs, the Google Sheet script that stores orders
 images/           photos and the logo
 ai_log/           AI use log for IDSC 3102 (.md and .docx)
 CLAUDE_CODE_PROMPT.md   the build prompt the site was first built from
@@ -58,33 +60,109 @@ same photo.
   toward the pointer. With it off, or with "reduce motion" on, the box sits
   still at a slight angle.
 
-## The shop (add to cart)
+## The shop (custom fit only)
 
-Each jacket's panel has size buttons and an **Add to cart** button. The
-**Cart** link in the top bar shows how many items are in the cart and opens
-the cart panel, where shoppers can change quantities (− / +, up to 10 of one
-item), remove items, and send the order.
+Peller only sells jackets made to the shopper's measurements, so there are
+no standard sizes and no cart. Each jacket has one button, **Custom fit**. It
+opens a panel where the shopper orders that jacket made to their own
+measurements:
 
-- **How orders reach Peller:** Peller takes orders on Instagram, so
-  **Send order request** writes the order as a message (each jacket, size and
-  quantity, plus the subtotal when prices are set), copies it, and opens
-  Peller's Instagram so the shopper can paste it into a message. The message
-  also appears in the cart so it can be copied by hand. There is no card
-  payment on the site.
-- **The cart is saved in the shopper's browser** (localStorage), so it is
-  still there after a reload. Nothing is sent anywhere until they send the
-  order themselves.
+1. They enter their body measurements in inches or cm. Switching units
+   converts anything already typed. The default boxes are chest, shoulders,
+   sleeve, back length and an optional waist, each with a line on how to
+   measure.
+2. They pick a fit (Slim, Regular or Relaxed), add any notes, and give their
+   name (email is optional).
+3. **Submit order** checks every box (empty, not a number, or outside a
+   sensible range) and points to anything that needs fixing. If all is well
+   it gives the order a number like `PLR-7K2QX`, writes the order as a
+   message (jacket, price, fit, every measurement with its unit, notes,
+   name), copies it and opens Peller's Instagram. The message also shows in
+   the panel with **Copy order** and **Open Instagram** buttons, plus
+   **Change something** to go back and edit.
+
+- **Where orders go:** see "Orders and the admin page" below. Until
+  Peller's Google Sheet is connected the site runs in demo mode: the order
+  is copied and Instagram opens, so the shopper pastes it into a message to
+  Peller. Once connected, **Submit order** sends it straight to the sheet,
+  email becomes required (so Peller can reply), and the shopper sees "Peller
+  has your order". There is no card payment on the site either way.
+- **Change the measurements:** `shop.measurements` in `content.js`. Each one
+  has a `label`, a `help` line, a `min`/`max` range in inches and, if it can
+  be left empty, `optional: true`. A product can ask for different
+  measurements with its own `measurements: [...]` list.
+- **Remembering measurements:** if the shopper ticks **Remember my
+  measurements on this device**, the measurements and fit are saved in their
+  browser (localStorage) and filled in next time, on any jacket. **Clear
+  them** deletes them. In demo mode a copy of each order (including name
+  and email) is also kept in that browser so the admin page can show it.
 - **Prices:** each product in `content.js` has a `price` (a plain number,
   no $). The current prices ($9–$14) are **low placeholders for the class
-  demo**, not Peller's real prices; replace them before real use. The price
-  shows on the product, in the cart, and as a subtotal. Delete a product's
-  `price` and the cart says prices are confirmed by Peller instead.
-- **Sizes:** `shop.sizes` in `content.js` sets the size buttons for every
-  jacket (now S, M, L, XL). A product can have its own list, e.g.
-  `sizes: ["M", "L"]`, or `sizes: []` for none. A size must be picked before
-  adding to the cart.
-- **Phones:** the top bar has no room for five links, so "Lookbook" is hidden
-  on phones; the opening screen's "Scroll" link goes to the same place.
+  demo**, not Peller's real prices; replace them before real use. Delete a
+  product's `price` to hide it.
+- **The old cart is switched off, not deleted.** To bring back standard
+  sizes and the cart, set `cart: true` and `sizes: ["S", "M", "L", "XL"]` in
+  `shop` in `content.js`. Each jacket then gets size buttons and **Add to
+  cart** again, the top bar gets a **Cart** link, and **Custom fit** becomes
+  a second, outlined button. `customFit: false` in `shop` (or on one
+  product) hides the Custom fit button.
+- **Phones:** "Lookbook" is hidden in the top bar on phones; the opening
+  screen's "Scroll" link goes to the same place.
+
+## Orders and the admin page
+
+The owner sees every order at **`admin.html`** (for example
+`https://bentleylujero.github.io/peller-site/admin.html`). It isn't linked
+from the shop and asks search engines not to list it. It shows:
+
+- every order, newest first: order number, jacket, customer, date, status;
+- click an order for its fit and measurements (with units), notes, price
+  shown, and the customer's email (click to email them);
+- a **Status** menu per order: New, In progress, Done, Cancelled;
+- filter buttons with a count for each status, a search box (name, order
+  number, jacket, email, notes), **Refresh**, and **Export CSV** (one column
+  per measurement, opens in Excel or Google Sheets).
+
+### Demo mode (now)
+
+`shop.ordersUrl` in `content.js` is empty, so there is nowhere central for
+orders to go. The site keeps a copy of each order in the browser it was
+placed in, and the admin page shows **only the orders placed in that same
+browser**. That's enough for testing and the class demo (place an order,
+then open `admin.html` in the same browser; another tab updates by
+itself), but the real owner would see nothing from real shoppers.
+**Delete demo orders** clears them.
+
+### Connect the order sheet (for real orders)
+
+A static site can't store orders by itself, so they go to a Google Sheet in
+Peller's Google account through a small script, `order-sheet/Code.gs`. It's
+free and needs no server. Once, in Peller's Google account:
+
+1. Create a Google Sheet, e.g. "Peller orders".
+2. **Extensions → Apps Script.** Delete what's there, paste in all of
+   `order-sheet/Code.gs`, and save.
+3. **Project Settings** (gear) → **Script properties** → **Add script
+   property**: name `ADMIN_KEY`, value a long password only the owner knows
+   (16+ characters). The admin page asks for it.
+4. **Deploy → New deployment**, type **Web app**, *Execute as:* **Me**,
+   *Who has access:* **Anyone**. Deploy, allow access, and copy the
+   **Web app URL**.
+5. Paste that URL into `content.js` as `ordersUrl: "https://script.google.com/…/exec"`
+   and publish the site again.
+
+From then on each order is a new row on the sheet's **Orders** tab (the
+owner can also work straight in the sheet), and `admin.html` asks for the
+admin key, keeps it only until the tab is closed, and lists everything.
+After editing `Code.gs` later, use **Deploy → Manage deployments → edit →
+New version** so the URL stays the same.
+
+**Security notes:** anyone can *send* an order (shoppers don't sign in), so
+spam orders are possible; only someone with the admin key can *read* orders
+or change them. The key is checked by Google, not stored in the site's
+code. Use a long key and don't share it. Shopper text that starts with `=`,
+`+`, `-` or `@` is stored as plain text so it can't run as a spreadsheet
+formula, and the CSV export does the same for Excel.
 
 ## Edit the text
 
@@ -163,7 +241,7 @@ that animation off completely:
 | `collageReveal` | Collage tiles fade in one after another |
 | `crtRoll` | Scan lines on `crt` photos drift downward |
 | `footerLogo` | The faded footer wordmark slides in from the left |
-| `cartPanel` | The cart panel slides in from the right |
+| `cartPanel` | The cart and custom-fit panels slide in from the right |
 
 Visitors whose device is set to "reduce motion" never see any of these,
 whatever the switches say.
@@ -239,6 +317,20 @@ Tested 2 December 2026:
   box fits a phone screen, there is no sideways scrolling and no console
   errors. The cart checks, Lighthouse and axe-core were not re-run after this
   change.
+- **Custom fit (added 9 December 2026):** checked in Claude Code's preview
+  browser (Chromium) at 1024 wide and at 375 × 812: the button shows on all
+  six jackets; an empty form flags every required box and focuses the first;
+  letters, out-of-range numbers and a bad email are caught; "40,5" is
+  accepted; inches ↔ cm converts the typed values; submitting shows the
+  order number and the full message, copies it and opens Instagram; Copy
+  order, Change something and Esc work; reopening on another jacket keeps
+  the measurements and clears the notes; saved measurements come back after
+  a reload and Clear them removes them; the cart still adds and builds its
+  message; no console errors and no sideways scrolling. Safari, Firefox,
+  Lighthouse and axe-core were not run on this change.
+- **Custom fit only (same day):** with the cart switched off, the page shows
+  no size buttons, no Add to cart and no Cart link; every jacket's only
+  button is Custom fit, and an order still submits. No console errors.
 
 ## Notes
 

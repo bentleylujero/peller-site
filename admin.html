@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en" class="admin-page">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Peller orders</title>
+  <!-- The owner's page: keep it out of search results -->
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="data:,">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500&family=JetBrains+Mono&family=Oswald:wght@200;300&display=swap">
+
+  <!-- style.css for the colours, fonts and basics; admin.css for this page -->
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="admin.css">
+
+  <!-- content.js gives the order sheet link (shop.ordersUrl) and currency -->
+  <script src="content.js"></script>
+  <script src="admin.js" defer></script>
+</head>
+<body class="admin">
+  <header class="admin__bar">
+    <a class="admin__logo" href="index.html" aria-label="Peller, back to the site">
+      <img src="images/peller-logo.svg" alt="">
+    </a>
+    <div class="admin__bar-links">
+      <a class="admin__link" href="index.html">Back to site</a>
+      <button class="admin__link" type="button" data-signout hidden>Sign out</button>
+    </div>
+  </header>
+
+  <main class="admin__main" id="main">
+    <h1 class="admin__title">Orders</h1>
+    <p class="admin__mode" data-mode hidden></p>
+
+    <!-- Asked for when the order sheet is connected -->
+    <form class="admin__signin" data-signin hidden>
+      <label class="admin__label" for="admin-key">Admin key</label>
+      <p class="admin__help" id="admin-key-help">The ADMIN_KEY set in the order sheet's script properties.</p>
+      <div class="admin__signin-row">
+        <input class="admin__input" id="admin-key" type="password" autocomplete="current-password" required aria-describedby="admin-key-help admin-key-error" data-key>
+        <button class="admin__button" type="submit" data-signin-button>Show orders</button>
+      </div>
+      <p class="admin__error" id="admin-key-error" role="alert" data-signin-error></p>
+    </form>
+
+    <section class="admin__board" aria-label="Orders" data-board hidden>
+      <div class="admin__tools">
+        <fieldset class="admin__filters">
+          <legend class="sr-only">Show</legend>
+          <div data-filters></div>
+        </fieldset>
+        <div class="admin__tools-right">
+          <label class="sr-only" for="admin-search">Search orders</label>
+          <input class="admin__input admin__search" id="admin-search" type="search" placeholder="Search name, order, jacket, email" data-search>
+          <button class="admin__button admin__button--outline" type="button" data-refresh>Refresh</button>
+          <button class="admin__button admin__button--outline" type="button" data-export>Export CSV</button>
+        </div>
+      </div>
+
+      <p class="admin__status" role="status" data-status></p>
+      <ul class="admin__list" data-list></ul>
+      <p class="admin__empty" data-empty hidden></p>
+
+      <button class="admin__link admin__clear" type="button" data-clear hidden>Delete demo orders</button>
+    </section>
+  </main>
+</body>
+</html>

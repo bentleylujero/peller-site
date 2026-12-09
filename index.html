@@ -145,6 +145,91 @@
     </div>
   </dialog>
 
+  <!-- 4.10 Custom fit: a second slide-in panel (it shares the cart's look),
+       opened by a jacket's "Custom fit" button. The shopper enters their
+       measurements for that jacket and submits the order; like the cart, the
+       order is copied as a message and sent to Peller on Instagram.
+       script.js section 10 builds the measurement boxes from content.js and
+       runs the form. -->
+  <dialog class="cart fit" aria-labelledby="fit-title" data-fit>
+    <div class="cart__head">
+      <h2 class="cart__title" id="fit-title">Custom fit</h2>
+      <button class="cart__close" type="button" data-fit-close>Close<span class="sr-only"> custom fit</span></button>
+    </div>
+
+    <div class="fit__body">
+      <!-- The jacket being ordered: photo, name, price -->
+      <div class="fit__item" data-fit-item></div>
+
+      <form class="fit__form" novalidate data-fit-form>
+        <p class="fit__intro">Measure your body, not a jacket. Wear a T-shirt and keep the tape snug but not tight. It is easier with someone helping.</p>
+
+        <fieldset class="fit__group">
+          <legend class="fit__legend">Units</legend>
+          <label class="size"><input type="radio" name="fit-unit" value="in" checked data-fit-unit><span class="size__face">in</span></label>
+          <label class="size"><input type="radio" name="fit-unit" value="cm" data-fit-unit><span class="size__face">cm</span></label>
+        </fieldset>
+
+        <fieldset class="fit__group">
+          <legend class="fit__legend">Your measurements</legend>
+          <p class="fit__saved" data-fit-saved hidden>
+            Filled in from the measurements saved on this device.
+            <button class="fit__link" type="button" data-fit-forget>Clear them</button>
+          </p>
+          <div data-fit-fields></div>
+        </fieldset>
+
+        <fieldset class="fit__group">
+          <legend class="fit__legend">Fit</legend>
+          <label class="size"><input type="radio" name="fit-style" value="Slim" data-fit-style><span class="size__face">Slim</span></label>
+          <label class="size"><input type="radio" name="fit-style" value="Regular" checked data-fit-style><span class="size__face">Regular</span></label>
+          <label class="size"><input type="radio" name="fit-style" value="Relaxed" data-fit-style><span class="size__face">Relaxed</span></label>
+        </fieldset>
+
+        <div class="fit__field">
+          <label class="fit__label" for="fit-notes">Notes <span class="fit__optional">(optional)</span></label>
+          <p class="fit__help" id="fit-notes-help">Anything else Peller should know, like longer sleeves or a broad back.</p>
+          <textarea class="fit__text" id="fit-notes" rows="3" maxlength="500" aria-describedby="fit-notes-help" data-fit-notes></textarea>
+        </div>
+
+        <fieldset class="fit__group">
+          <legend class="fit__legend">Your details</legend>
+          <div class="fit__field">
+            <label class="fit__label" for="fit-name">Name</label>
+            <input class="fit__text" id="fit-name" type="text" autocomplete="name" required aria-describedby="fit-name-error" data-fit-name>
+            <p class="fit__field-error" id="fit-name-error"></p>
+          </div>
+          <div class="fit__field">
+            <label class="fit__label" for="fit-email">Email <span class="fit__optional">(optional)</span></label>
+            <input class="fit__text" id="fit-email" type="email" autocomplete="email" aria-describedby="fit-email-error" data-fit-email>
+            <p class="fit__field-error" id="fit-email-error"></p>
+          </div>
+        </fieldset>
+
+        <label class="fit__check">
+          <input type="checkbox" data-fit-remember>
+          <span>Remember my measurements on this device</span>
+        </label>
+
+        <p class="cart__note fit__note" data-fit-note></p>
+        <button class="cart__checkout" type="submit">Submit order</button>
+        <p class="fit__error" role="alert" data-fit-error></p>
+      </form>
+
+      <!-- Shown after "Submit order": the order number and the message -->
+      <div class="fit__done" data-fit-done hidden>
+        <h3 class="fit__done-title" tabindex="-1" data-fit-done-title></h3>
+        <p class="fit__done-text" role="status" data-fit-status></p>
+        <textarea class="cart__message" readonly rows="14" aria-label="Your order message" data-fit-message></textarea>
+        <div class="fit__done-actions">
+          <a class="cart__checkout fit__instagram" target="_blank" rel="noopener" data-fit-instagram>Open Instagram<span class="sr-only"> (opens in a new tab)</span></a>
+          <button class="fit__secondary" type="button" data-fit-copy>Copy order</button>
+        </div>
+        <button class="fit__link fit__edit" type="button" data-fit-edit>Change something</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Announces cart changes to screen readers -->
   <p class="sr-only" aria-live="polite" data-cart-announce></p>
 </body>
