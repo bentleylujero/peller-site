@@ -22,6 +22,30 @@ ai_log/           AI use log for IDSC 3102 (.md and .docx)
 CLAUDE_CODE_PROMPT.md   the build prompt the site was first built from
 ```
 
+## For the instructor: run the demo in two minutes
+
+The demo capability is **custom-fit ordering**: a shopper orders a jacket
+made to their measurements, and the owner sees the order on an admin page.
+
+1. Use the live site, or get the code (below) and open `index.html` by
+   double-clicking it in **Chrome**. No install or server is needed.
+   (Opened from the folder, the order → admin step was tested in Chrome
+   only. Safari and Firefox may keep each local file's storage apart, so
+   use the live site or a local server in those.)
+2. Click anywhere to enter, go to **Jackets**, and click **Custom fit** on
+   any jacket.
+3. Type measurements (e.g. chest 40, shoulders 18, sleeve 25, back length
+   27), a name, and press **Submit order**. You get an order number, and the
+   order is copied (Instagram may open in a new tab; close it).
+4. In the **same browser**, open `admin.html` (same folder, or
+   `.../peller-site/admin.html` on the live site). The order is listed;
+   click it to see the measurements, change its status, or export a CSV.
+
+The site runs in **demo mode** until a Google Sheet is connected, so the
+admin page shows only orders placed in that same browser. "Orders and the
+admin page" below explains the full setup. All AI use is documented in
+`ai_log/` (`Peller_AI_Log.md`, with a Word copy).
+
 ## Get the code
 
 Either:
@@ -276,8 +300,10 @@ whatever the switches say.
   style reference. The group designed the page with Claude and wrote the
   design up as a build prompt, `CLAUDE_CODE_PROMPT.md`.
 - Claude Code built the site from that prompt, then made later changes from
-  follow-up prompts: the full-screen opening photo, the add-to-cart shop, and
-  the splash with the floating 3D logo (picked from quick mockups first).
+  follow-up prompts: the full-screen opening photo, the add-to-cart shop,
+  the splash with the floating 3D logo (picked from quick mockups first),
+  and custom-fit ordering with the admin orders page and Google Sheet script
+  (which replaced the sizes and cart).
 - Every prompt, what worked, what didn't and how it was fixed is in
   `ai_log/Peller_AI_Log.docx` (the same log is in `Peller_AI_Log.md`).
 - To re-run the build: open this folder in Claude Code and give it
